@@ -169,6 +169,15 @@ luminitor/+/+/metrics/+
   - `E:\Tools\luminitor\putty\plink.exe`
   - `E:\Tools\luminitor\putty\pscp.exe`
 
+## 仓库内镜像策略
+
+- 当前镜像策略已经改为“仅对本仓库生效”
+- 使用脚本：
+  - [use-rsproxy-project.ps1](scripts/use-rsproxy-project.ps1)
+  - [restore-project-mirror.ps1](scripts/restore-project-mirror.ps1)
+  - [test-project-mirror.ps1](scripts/test-project-mirror.ps1)
+- 不修改你全局的 cargo / rustup 配置
+
 ## 部署与远端脚本
 
 - [build-release-bundles.ps1](scripts/build-release-bundles.ps1)：生成 Windows 本机替代包、Ubuntu source bundle、BusyBox 部署模板
@@ -177,6 +186,11 @@ luminitor/+/+/metrics/+
 - [remote-health-check.ps1](scripts/remote-health-check.ps1)：远端进程、`/healthz`、`/v1/snapshot` 检查
 - [collect-logs.ps1](scripts/collect-logs.ps1)：打包并拉取远端日志
 - [smoke-windows-service.ps1](scripts/smoke-windows-service.ps1)：本机 Windows service 回归
+- [build-armv7-diagnostics.ps1](scripts/build-armv7-diagnostics.ps1)：T113 ABI 诊断梯度入口
+- [setup-armv7-cross-ubuntu.ps1](scripts/setup-armv7-cross-ubuntu.ps1)：Ubuntu 远端 Zig/zigbuild 准备
+- [build-armv7-via-ubuntu.ps1](scripts/build-armv7-via-ubuntu.ps1)：通过 Ubuntu 远端交叉编译 `armv7`
+- [patch-armv7-loader.ps1](scripts/patch-armv7-loader.ps1)：修正 ARM ELF loader
+- [run-demo-dashboard.ps1](scripts/run-demo-dashboard.ps1)：运行临时 Web 展示面板
 
 ## 真实目标状态
 
@@ -189,7 +203,20 @@ luminitor/+/+/metrics/+
   - 已完成 SSH 接入与平台探测
   - 已确认是 `armv7l`
   - 已完成 `armv7` 交叉编译与下发尝试
-  - 当前阻塞点是 `armv7` Rust 产物在目标机上仍会 `Segmentation fault`
+  - 当前阻塞点是最小 `arm-probe` 也会 `Segmentation fault`
+
+## 临时展示面
+
+- Web 面板工具在 [demo-dashboard](tools/demo-dashboard/src/main.rs)
+- 设备清单在 [devices.toml](examples/dashboard/devices.toml)
+- 当前展示对象：
+  - 本机 Windows 替代节点
+  - Ubuntu VM
+  - T113 probe 状态
+- 当前展示效果：
+  - Windows 本机可显示 CPU / 内存 / 磁盘摘要
+  - Ubuntu 可通过 `ssh_exec` 显示在线与最近 snapshot 时间
+  - T113 当前明确显示 probe 仍然段错
 - Win10 VM `192.168.31.152`
   - 当前未开放 SSH
   - 本轮继续用本机替代 Windows 验证

@@ -4,15 +4,20 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 
+[features]
+default = ["mqtt", "plugins"]
+mqtt = ["dep:luminitor-transport-mqtt"]
+plugins = ["dep:luminitor-plugin-host"]
+
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
 luminitor-collectors-platform = { path = "../collectors-platform" }
 luminitor-collectors-system = { path = "../collectors-system" }
 luminitor-core = { path = "../core" }
-luminitor-plugin-host = { path = "../plugin-host" }
+luminitor-plugin-host = { path = "../plugin-host", optional = true }
 luminitor-transport-httpws = { path = "../transport-httpws" }
-luminitor-transport-mqtt = { path = "../transport-mqtt" }
+luminitor-transport-mqtt = { path = "../transport-mqtt", optional = true }
 tokio.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true

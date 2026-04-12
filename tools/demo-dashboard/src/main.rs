@@ -1,0 +1,369 @@
+use std::fs;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use axum::extract::State;
+use axum::response::Html;
+use axum::routing::get;
+use axum::{Json, Router};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use tokio::process::Command;
+
+#[derive(Clone)]
+struct AppState {
+    config: Arc<DashboardConfig>,
+    client: reqwest::Client,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct DashboardConfig {
+    #[serde(default = "default_bind")]
+    bind: String,
+    #[serde(default)]
+    device: Vec<DeviceConfig>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct DeviceConfig {
+    name: String,
+    mode: String,
+    #[serde(default)]
+    base_url: Option<String>,
+    #[serde(default)]
+    host: Option<String>,
+    #[serde(default)]
+    user: Option<String>,
+    #[serde(default)]
+    password: Option<String>,
+    #[serde(default)]
+    host_key: Option<String>,
+    #[serde(default)]
+    command: Option<String>,
+}
+
+#[derive(Debug, Serialize)]
+struct DeviceStatus {
+    name: String,
+    mode: String,
+    ok: bool,
+    summary: String,
+    last_snapshot_at: Option<u64>,
+    cpu_percent: Option<f64>,
+    memory_used_bytes: Option<i64>,
+    memory_total_bytes: Option<i64>,
+    disk_available_bytes: Option<i64>,
+    agent_version: Option<String>,
+    config_version: Option<String>,
+    raw_error: Option<String>,
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let config_path = std::env::args()
+        .nth(1)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("examples/dashboard/devices.toml"));
+    let raw = fs::read_to_string(&config_path)
+        .with_context(|| format!("failed to read {}", config_path.display()))?;
+    let config: DashboardConfig = toml::from_str(&raw)
+        .with_context(|| format!("failed to parse {}", config_path.display()))?;
+
+    let state = AppState {
+        config: Arc::new(config.clone()),
+        client: reqwest::Client::builder()
+            .timeout(Duration::from_secs(3))
+            .build()?,
+    };
+
+    let app = Router::new()
+        .route("/", get(index))
+        .route("/api/devices", get(devices))
+        .with_state(state);
+
+    let listener = tokio::net::TcpListener::bind(&config.bind).await?;
+    axum::serve(listener, app).await?;
+    Ok(())
+}
+
+fn default_bind() -> String {
+    "127.0.0.1:9580".to_string()
+}
+
+async fn index() -> Html<&'static str> {
+    Html(
+        r#"<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Luminitor Demo Dashboard</title>
+  <style>
+    :root { color-scheme: light; --bg:#f3f0e8; --card:#fffaf2; --ink:#182022; --muted:#6b706e; --line:#d5c9b6; --good:#1f7a45; --bad:#9a3412; --accent:#0f766e; }
+    body { margin:0; font-family: "Segoe UI", "Noto Sans SC", sans-serif; background:linear-gradient(135deg,#f3f0e8,#e7edf2); color:var(--ink); }
+    main { max-width:1200px; margin:0 auto; padding:32px 20px 56px; }
+    h1 { margin:0 0 8px; font-size:32px; }
+    p { margin:0 0 24px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
+    .head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
+    .badge { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
+    .ok { background:#dcfce7; color:var(--good); }
+    .bad { background:#fee2e2; color:var(--bad); }
+    .kv { display:grid; grid-template-columns:1fr auto; gap:8px 12px; font-size:14px; }
+    .kv span:nth-child(odd) { color:var(--muted); }
+    pre { margin-top:14px; padding:12px; border-radius:12px; background:#f6efe4; overflow:auto; font-size:12px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Luminitor Demo Dashboard</h1>
+    <p>本机 Windows 替代节点、Ubuntu VM、T113 当前状态统一展示。页面每 5 秒刷新。</p>
+    <div id="grid" class="grid"></div>
+  </main>
+  <script>
+    async function refresh() {
+      const res = await fetch('/api/devices');
+      const items = await res.json();
+      const grid = document.getElementById('grid');
+      grid.innerHTML = items.map(item => `
+        <section class="card">
+          <div class="head">
+            <div>
+              <strong>${item.name}</strong><br/>
+              <small>${item.mode}</small>
+            </div>
+            <span class="badge ${item.ok ? 'ok' : 'bad'}">${item.ok ? 'ONLINE' : 'ISSUE'}</span>
+          </div>
+          <div class="kv">
+            <span>Summary</span><span>${item.summary ?? '-'}</span>
+            <span>Snapshot</span><span>${item.last_snapshot_at ?? '-'}</span>
+            <span>CPU</span><span>${item.cpu_percent ?? '-'}</span>
+            <span>Memory</span><span>${item.memory_used_bytes ?? '-'} / ${item.memory_total_bytes ?? '-'}</span>
+            <span>Disk Free</span><span>${item.disk_available_bytes ?? '-'}</span>
+            <span>Agent</span><span>${item.agent_version ?? '-'}</span>
+            <span>Config</span><span>${item.config_version ?? '-'}</span>
+          </div>
+          ${item.raw_error ? `<pre>${item.raw_error}</pre>` : ''}
+        </section>`).join('');
+    }
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>"#,
+    )
+}
+
+async fn devices(State(state): State<AppState>) -> Json<Vec<DeviceStatus>> {
+    let mut statuses = Vec::new();
+    for device in &state.config.device {
+        let status = match device.mode.as_str() {
+            "direct_http" => fetch_http(&state.client, device).await,
+            "ssh_exec" => fetch_ssh(device).await,
+            _ => DeviceStatus {
+                name: device.name.clone(),
+                mode: device.mode.clone(),
+                ok: false,
+                summary: "unsupported mode".to_string(),
+                last_snapshot_at: None,
+                cpu_percent: None,
+                memory_used_bytes: None,
+                memory_total_bytes: None,
+                disk_available_bytes: None,
+                agent_version: None,
+                config_version: None,
+                raw_error: Some("unsupported mode".to_string()),
+            },
+        };
+        statuses.push(status);
+    }
+    Json(statuses)
+}
+
+async fn fetch_http(client: &reqwest::Client, device: &DeviceConfig) -> DeviceStatus {
+    let base = device.base_url.clone().unwrap_or_default();
+    let health_url = format!("{base}/healthz");
+    let snapshot_url = format!("{base}/v1/snapshot");
+
+    let health = client.get(&health_url).send().await;
+    let snapshot = client.get(&snapshot_url).send().await;
+
+    match (health, snapshot) {
+        (Ok(health), Ok(snapshot)) => {
+            let health_json = health.json::<Value>().await.ok();
+            let snapshot_json = snapshot.json::<Value>().await.ok();
+            let ok = health_json
+                .as_ref()
+                .and_then(|v| v.get("ok"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false);
+            let last_snapshot_at = health_json
+                .as_ref()
+                .and_then(|v| v.get("last_snapshot_at"))
+                .and_then(|v| v.as_u64());
+            let cpu_percent = extract_metric_number(snapshot_json.as_ref(), "system", "cpu.usage_percent");
+            let memory_used_bytes = extract_metric_integer(snapshot_json.as_ref(), "system", "memory.used_bytes");
+            let memory_total_bytes = extract_metric_integer(snapshot_json.as_ref(), "system", "memory.total_bytes");
+            let disk_available_bytes =
+                extract_metric_integer(snapshot_json.as_ref(), "system", "disk.available_bytes");
+            let agent_version = snapshot_json
+                .as_ref()
+                .and_then(|v| v.get("agent_version"))
+                .and_then(|v| v.as_str())
+                .map(str::to_string);
+            let config_version = snapshot_json
+                .as_ref()
+                .and_then(|v| v.get("config_version"))
+                .and_then(|v| v.as_str())
+                .map(str::to_string);
+
+            DeviceStatus {
+                name: device.name.clone(),
+                mode: device.mode.clone(),
+                ok,
+                summary: if ok { "direct_http ok".to_string() } else { "health returned false".to_string() },
+                last_snapshot_at,
+                cpu_percent,
+                memory_used_bytes,
+                memory_total_bytes,
+                disk_available_bytes,
+                agent_version,
+                config_version,
+                raw_error: None,
+            }
+        }
+        (health_err, snapshot_err) => DeviceStatus {
+            name: device.name.clone(),
+            mode: device.mode.clone(),
+            ok: false,
+            summary: "direct_http failed".to_string(),
+            last_snapshot_at: None,
+            cpu_percent: None,
+            memory_used_bytes: None,
+            memory_total_bytes: None,
+            disk_available_bytes: None,
+            agent_version: None,
+            config_version: None,
+            raw_error: Some(format!(
+                "health={:?}; snapshot={:?}",
+                health_err.err(),
+                snapshot_err.err()
+            )),
+        },
+    }
+}
+
+async fn fetch_ssh(device: &DeviceConfig) -> DeviceStatus {
+    let plink = PathBuf::from(r"E:\Tools\luminitor\putty\plink.exe");
+    let host = device.host.clone().unwrap_or_default();
+    let user = device.user.clone().unwrap_or_else(|| "root".to_string());
+    let password = device.password.clone().unwrap_or_default();
+    let host_key = device.host_key.clone().unwrap_or_default();
+    let command = device.command.clone().unwrap_or_else(|| "uname -a".to_string());
+
+    let output = Command::new(plink)
+        .arg("-ssh")
+        .arg("-batch")
+        .arg("-pw")
+        .arg(password)
+        .arg("-hostkey")
+        .arg(host_key)
+        .arg(format!("{user}@{host}"))
+        .arg(command)
+        .output()
+        .await;
+
+    match output {
+        Ok(output) => {
+            let stdout = String::from_utf8_lossy(&output.stdout).trim().to_string();
+            let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+            let stdout_json = serde_json::from_str::<Value>(&stdout).ok();
+            let json_ok = stdout_json
+                .as_ref()
+                .and_then(|value| value.get("ok"))
+                .and_then(|value| value.as_bool());
+            let json_last_snapshot = stdout_json
+                .as_ref()
+                .and_then(|value| value.get("last_snapshot_at"))
+                .and_then(|value| value.as_u64());
+            DeviceStatus {
+                name: device.name.clone(),
+                mode: device.mode.clone(),
+                ok: json_ok.unwrap_or(output.status.success()),
+                summary: if let Some(ok) = json_ok {
+                    if ok {
+                        "ssh_exec json ok".to_string()
+                    } else {
+                        "ssh_exec json issue".to_string()
+                    }
+                } else if output.status.success() {
+                    stdout.lines().next().unwrap_or("ssh ok").to_string()
+                } else {
+                    "ssh_exec failed".to_string()
+                },
+                last_snapshot_at: json_last_snapshot,
+                cpu_percent: None,
+                memory_used_bytes: None,
+                memory_total_bytes: None,
+                disk_available_bytes: None,
+                agent_version: stdout_json
+                    .as_ref()
+                    .and_then(|value| value.get("agent_version"))
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string),
+                config_version: stdout_json
+                    .as_ref()
+                    .and_then(|value| value.get("config_version"))
+                    .and_then(|value| value.as_str())
+                    .map(str::to_string),
+                raw_error: if stderr.is_empty() {
+                    if stdout_json.is_some() {
+                        None
+                    } else {
+                        Some(stdout)
+                    }
+                } else {
+                    Some(stderr)
+                },
+            }
+        }
+        Err(error) => DeviceStatus {
+            name: device.name.clone(),
+            mode: device.mode.clone(),
+            ok: false,
+            summary: "ssh_exec spawn failed".to_string(),
+            last_snapshot_at: None,
+            cpu_percent: None,
+            memory_used_bytes: None,
+            memory_total_bytes: None,
+            disk_available_bytes: None,
+            agent_version: None,
+            config_version: None,
+            raw_error: Some(error.to_string()),
+        },
+    }
+}
+
+fn extract_metric_number(snapshot: Option<&Value>, collector: &str, metric: &str) -> Option<f64> {
+    extract_metric(snapshot, collector, metric).and_then(Value::as_f64)
+}
+
+fn extract_metric_integer(snapshot: Option<&Value>, collector: &str, metric: &str) -> Option<i64> {
+    extract_metric(snapshot, collector, metric).and_then(Value::as_i64)
+}
+
+fn extract_metric<'a>(snapshot: Option<&'a Value>, collector: &str, metric: &str) -> Option<&'a Value> {
+    let metrics = snapshot?.get("metrics")?.as_array()?;
+    metrics.iter().find_map(|item| {
+        let item_collector = item.get("collector")?.as_str()?;
+        let item_metric = item.get("metric")?.as_str()?;
+        if item_collector == collector && item_metric == metric {
+            item.get("value")
+        } else {
+            None
+        }
+    })
+}

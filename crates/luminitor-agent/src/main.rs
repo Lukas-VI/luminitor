@@ -6,13 +6,51 @@ use anyhow::Result;
 use clap::Parser;
 use luminitor_collectors_platform::{platform_metrics, service_hint};
 use luminitor_collectors_system::SystemCollector;
-use luminitor_core::{unix_timestamp_secs, AgentStatus, AppConfig, SnapshotV1};
-use luminitor_plugin_host::PluginSupervisor;
+use luminitor_core::{AppConfig, SnapshotV1};
 use luminitor_transport_httpws::{spawn as spawn_http, HttpServerHandle};
-use luminitor_transport_mqtt::{spawn as spawn_mqtt, MqttHandle};
 use tokio::sync::{mpsc, RwLock};
 use tracing::{error, info, warn};
 use tracing_subscriber::EnvFilter;
+
+#[cfg(not(feature = "plugins"))]
+use luminitor_core::MetricRecord;
+#[cfg(feature = "mqtt")]
+use luminitor_core::{unix_timestamp_secs, AgentStatus};
+#[cfg(feature = "plugins")]
+use luminitor_plugin_host::PluginSupervisor as ActivePluginSupervisor;
+#[cfg(feature = "mqtt")]
+use luminitor_transport_mqtt::{spawn as spawn_mqtt_impl, MqttHandle as ActiveMqttHandle};
+
+#[cfg(not(feature = "plugins"))]
+struct ActivePluginSupervisor;
+
+#[cfg(not(feature = "plugins"))]
+impl ActivePluginSupervisor {
+    async fn from_config(_: &AppConfig) -> Self {
+        Self
+    }
+
+    async fn collect_due(&mut self, _: &AppConfig, _: u64) -> Vec<MetricRecord> {
+        Vec::new()
+    }
+
+    async fn shutdown(&mut self) {}
+}
+
+#[cfg(feature = "mqtt")]
+type OptionalMqttHandle = Option<ActiveMqttHandle>;
+#[cfg(not(feature = "mqtt"))]
+type OptionalMqttHandle = Option<()>;
+
+#[cfg(feature = "mqtt")]
+async fn spawn_mqtt(config: AppConfig) -> Result<OptionalMqttHandle> {
+    spawn_mqtt_impl(config).await
+}
+
+#[cfg(not(feature = "mqtt"))]
+async fn spawn_mqtt(_: AppConfig) -> Result<OptionalMqttHandle> {
+    Ok(None)
+}
 
 #[derive(Debug, Parser)]
 #[command(
@@ -27,8 +65,8 @@ struct Cli {
 
 struct RuntimeServices {
     http: Option<HttpServerHandle>,
-    mqtt: Option<MqttHandle>,
-    plugins: PluginSupervisor,
+    mqtt: OptionalMqttHandle,
+    plugins: ActivePluginSupervisor,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,11 +82,11 @@ impl ReloadPlan {
     fn between(current: &AppConfig, next: &AppConfig) -> Self {
         Self {
             restart_http: current.http != next.http,
-            restart_mqtt: current.mqtt != next.mqtt
+            restart_mqtt: cfg!(feature = "mqtt") && (current.mqtt != next.mqtt
                 || current.device.site != next.device.site
                 || current.device.device_id != next.device.device_id
-                || current.config_version != next.config_version,
-            restart_plugins: current.plugins != next.plugins,
+                || current.config_version != next.config_version),
+            restart_plugins: cfg!(feature = "plugins") && current.plugins != next.plugins,
             restart_collector_schedule: current.collector.interval_secs
                 != next.collector.interval_secs,
             restart_heartbeat_schedule: current.collector.heartbeat_secs
@@ -104,6 +142,7 @@ async fn main() -> Result<()> {
                         if let Some(http) = &services.http {
                             let _ = http.snapshots.send(snapshot.clone());
                         }
+                        #[cfg(feature = "mqtt")]
                         if let Some(mqtt) = &services.mqtt {
                             let publisher = mqtt.publisher();
                             for batch in snapshot.collector_batches() {
@@ -115,6 +154,7 @@ async fn main() -> Result<()> {
                 }
             }
             _ = heartbeat.tick() => {
+                #[cfg(feature = "mqtt")]
                 if let Some(mqtt) = &services.mqtt {
                     let cfg = config.read().await.clone();
                     mqtt.publisher().publish_status(AgentStatus {
@@ -188,7 +228,7 @@ impl RuntimeServices {
             )
             .await?,
             mqtt: spawn_mqtt(config_value.clone()).await?,
-            plugins: PluginSupervisor::from_config(&config_value).await,
+            plugins: ActivePluginSupervisor::from_config(&config_value).await,
         })
     }
 
@@ -219,7 +259,7 @@ impl RuntimeServices {
         }
 
         if plan.restart_plugins {
-            next_plugins = Some(PluginSupervisor::from_config(&next).await);
+            next_plugins = Some(ActivePluginSupervisor::from_config(&next).await);
         }
 
         if plan.restart_http {
@@ -230,6 +270,7 @@ impl RuntimeServices {
         }
 
         if plan.restart_mqtt {
+            #[cfg(feature = "mqtt")]
             if let Some(handle) = self.mqtt.take() {
                 handle.shutdown().await;
             }
@@ -249,6 +290,7 @@ impl RuntimeServices {
         if let Some(handle) = self.http.take() {
             handle.shutdown().await;
         }
+        #[cfg(feature = "mqtt")]
         if let Some(handle) = self.mqtt.take() {
             handle.shutdown().await;
         }

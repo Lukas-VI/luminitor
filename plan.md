@@ -82,6 +82,7 @@
 - T113 更适合优先尝试 `armv7-unknown-linux-gnueabihf` 或兼容 `glibc 2.25` 的构建路线
 - 当前已经排除“仅业务代码导致崩溃”的可能，问题收敛到交叉编译链 / ABI 兼容性
 - Windows VM `192.168.31.152` 当前无远控入口，仍由本机替代验证
+- 当前镜像策略已修正为“仓库内 rsproxy”，不再采用系统级镜像
 
 ## 部署矩阵
 
@@ -104,6 +105,18 @@
   - `E:\Tools\luminitor\putty\plink.exe`
   - `E:\Tools\luminitor\putty\pscp.exe`
 - 不使用默认安装到 `C:\` 的全局方式作为首选
+
+## 当前展示面
+
+- 已新增临时 Web 面板 `tools/demo-dashboard`
+- 当前设备接入方式：
+  - Windows 本机：`direct_http`
+  - Ubuntu：`ssh_exec` 拉取远端 `/healthz`
+  - T113：`ssh_exec` 拉取 probe 状态
+- 当前页面可清晰展示：
+  - Windows 在线且有快照摘要
+  - Ubuntu 在线且有最近 snapshot 时间
+  - T113 当前仍处于 segfault 状态
 
 ## 下一阶段建议
 

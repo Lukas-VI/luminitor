@@ -1,6 +1,7 @@
 /target
 /dist
 /.cargo-home
+/.cargo/config.toml.before-rsproxy
 /.idea
 /.vscode
 Cargo.lock
