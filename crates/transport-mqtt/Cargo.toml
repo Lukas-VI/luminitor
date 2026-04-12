@@ -12,6 +12,7 @@ path = "src/lib.rs"
 anyhow.workspace = true
 luminitor-core = { path = "../core" }
 rumqttc.workspace = true
+rustls.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 tracing.workspace = true

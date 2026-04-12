@@ -1,9 +1,11 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
+use std::sync::Once;
 use std::time::Duration;
 
 use anyhow::Result;
 use luminitor_core::{AppConfig, CollectorBatchV1, StatusV1};
+use rustls::crypto::ring;
 use rumqttc::{
     AsyncClient, Event, EventLoop, LastWill, MqttOptions, Outgoing, Packet, QoS, Transport,
 };
@@ -88,6 +90,7 @@ pub async fn spawn(config: AppConfig) -> Result<Option<MqttHandle>> {
         mqtt_options.set_credentials(username, config.mqtt.password.clone().unwrap_or_default());
     }
     if config.mqtt.tls {
+        ensure_rustls_provider();
         mqtt_options.set_transport(Transport::tls_with_default_config());
     }
 
@@ -109,6 +112,13 @@ pub async fn spawn(config: AppConfig) -> Result<Option<MqttHandle>> {
         shutdown_tx: Some(shutdown_tx),
         join_handle,
     }))
+}
+
+fn ensure_rustls_provider() {
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let _ = ring::default_provider().install_default();
+    });
 }
 
 async fn run_loop(

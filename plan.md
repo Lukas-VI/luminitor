@@ -71,6 +71,7 @@
   - 运行时库确认为 `glibc 2.25`
   - `/opt`、`/root`、`/tmp` 可写
   - 无 `cargo` / `rustc` / `ldd`
+  - 当前 `arm-probe` 最小 `armv7` Rust 二进制也会 `Segmentation fault`
 
 ## 当前已知限制
 
@@ -79,6 +80,7 @@
 - 当前本地 MQTT 验证基于 `rumqttd`，还没有在真实 Mosquitto / EMQX / Node-RED 组合上做端到端回归
 - T113 仍缺少可执行的 `armv7` Linux 二进制，尚未完成真机部署
 - T113 更适合优先尝试 `armv7-unknown-linux-gnueabihf` 或兼容 `glibc 2.25` 的构建路线
+- 当前已经排除“仅业务代码导致崩溃”的可能，问题收敛到交叉编译链 / ABI 兼容性
 - Windows VM `192.168.31.152` 当前无远控入口，仍由本机替代验证
 
 ## 部署矩阵
@@ -107,6 +109,7 @@
 
 - 增加 `armv7` 交叉编译链，打通 T113 真机部署
   - 首选 `armv7` + `glibc 2.25` 兼容路线
+  - 下一步优先改用更贴近目标板的 sysroot 或原生构建路线
 - 在真实 Mosquitto / EMQX / Node-RED 组合上补一次端到端回归
 - 引入快照/批次 schema 文档和 JSON 示例
 - 增加平台传感器与工业插件样例

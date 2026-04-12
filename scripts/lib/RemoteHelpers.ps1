@@ -4,6 +4,17 @@ function Get-PortableToolRoot {
     return "E:\Tools\luminitor"
 }
 
+function Assert-ExternalSuccess {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Operation
+    )
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Operation failed with exit code $LASTEXITCODE."
+    }
+}
+
 function Get-PlinkPath {
     $portable = Join-Path (Get-PortableToolRoot) "putty\plink.exe"
     if (Test-Path $portable) {
@@ -128,6 +139,7 @@ function Invoke-RemoteCommand {
             -p $Port `
             "$User@$RemoteHost" `
             $Command
+        Assert-ExternalSuccess -Operation "ssh remote command"
         return
     }
 
@@ -148,6 +160,7 @@ function Invoke-RemoteCommand {
         -hostkey $HostKey `
         "$User@$RemoteHost" `
         $Command
+    Assert-ExternalSuccess -Operation "plink remote command"
 }
 
 function Copy-ToRemote {
@@ -181,6 +194,7 @@ function Copy-ToRemote {
             -P $Port `
             $LocalPath `
             "${User}@${RemoteHost}:$RemotePath"
+        Assert-ExternalSuccess -Operation "scp upload"
         return
     }
 
@@ -200,6 +214,7 @@ function Copy-ToRemote {
         -hostkey $HostKey `
         $LocalPath `
         "${User}@${RemoteHost}:$RemotePath"
+    Assert-ExternalSuccess -Operation "pscp upload"
 }
 
 function Copy-FromRemote {
@@ -233,6 +248,7 @@ function Copy-FromRemote {
             -P $Port `
             "${User}@${RemoteHost}:$RemotePath" `
             $LocalPath
+        Assert-ExternalSuccess -Operation "scp download"
         return
     }
 
@@ -252,4 +268,5 @@ function Copy-FromRemote {
         -hostkey $HostKey `
         "${User}@${RemoteHost}:$RemotePath" `
         $LocalPath
+    Assert-ExternalSuccess -Operation "pscp download"
 }

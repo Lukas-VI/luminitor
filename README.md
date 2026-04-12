@@ -188,7 +188,8 @@ luminitor/+/+/metrics/+
 - T113 BusyBox `192.168.137.247`
   - 已完成 SSH 接入与平台探测
   - 已确认是 `armv7l`
-  - 当前尚未部署，阻塞点是 `armv7` Linux 二进制产物
+  - 已完成 `armv7` 交叉编译与下发尝试
+  - 当前阻塞点是 `armv7` Rust 产物在目标机上仍会 `Segmentation fault`
 - Win10 VM `192.168.31.152`
   - 当前未开放 SSH
   - 本轮继续用本机替代 Windows 验证
