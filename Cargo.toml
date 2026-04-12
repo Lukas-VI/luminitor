@@ -9,6 +9,8 @@ members = [
     "crates/transport-mqtt",
     "crates/luminitor-agent",
     "examples/demo-plugin",
+    "tools/local-mqtt-broker",
+    "tools/mqtt-capture",
 ]
 resolver = "2"
 
@@ -23,8 +25,11 @@ repository = "https://gitee.com/your-org/luminitor"
 anyhow = "1.0"
 axum = { version = "0.8", features = ["json", "ws"] }
 clap = { version = "4.5", features = ["derive", "env"] }
+config = "0.14"
 futures-util = "0.3"
+rand = "0.8"
 rumqttc = { version = "0.25", default-features = false, features = ["use-rustls"] }
+rumqttd = "0.20"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sysinfo = "0.37"

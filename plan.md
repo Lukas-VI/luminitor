@@ -42,6 +42,7 @@
 - `cargo test --workspace` 通过
 - `cargo build --workspace` 通过
 - `cargo build --workspace --release` 通过
+- `scripts/smoke-local-stack.ps1` 通过
 - 本地 smoke 验收目标：
   - `/healthz`
   - `/v1/snapshot`
@@ -55,16 +56,17 @@
   - `POST /v1/reload` 后旧端口关闭
   - 新端口 `127.0.0.1:9477` 正常接管
   - 新插件周期配置生效
+  - 本地 MQTT broker 能收到 `status` 与 `metrics/{collector}` 主题
 
 ## 当前已知限制
 
-- 本地环境没有现成 MQTT broker 工具，真实 broker 订阅验收需要后续补一个测试环境
 - HTTP / WS 仍定位为本地调试面，未引入远程 TLS 终止
 - collector task 与 plugin supervisor 仍由主进程统一编排，没有拆成独立 OS 进程
+- 当前本地 MQTT 验证基于 `rumqttd`，还没有在真实 Mosquitto / EMQX / Node-RED 组合上做端到端回归
 
 ## 下一阶段建议
 
-- 增加一个可自动拉起的本地测试 broker，把 MQTT 集成验收纳入 CI
+- 在真实 Mosquitto / EMQX / Node-RED 组合上补一次端到端回归
 - 引入快照/批次 schema 文档和 JSON 示例
 - 增加平台传感器与工业插件样例
 - 补充长期运行压测、句柄增长监控、断线恢复测试

@@ -87,6 +87,12 @@ Invoke-RestMethod http://127.0.0.1:9466/healthz
 Invoke-RestMethod http://127.0.0.1:9466/v1/snapshot
 ```
 
+5. 运行本地集成 smoke：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\smoke-local-stack.ps1
+```
+
 ## 配置说明
 
 示例配置见 [examples/config/luminitor.toml](examples/config/luminitor.toml)。
@@ -127,6 +133,25 @@ luminitor/+/+/metrics/+
 ```
 
 默认 flow 会把收到的 payload 直接输出到 debug 面板。
+
+## 本地测试环境
+
+仓库内已经带了本地 MQTT 测试环境：
+
+- [local-mqtt-broker](tools/local-mqtt-broker/src/main.rs)：基于 `rumqttd` 的本地 broker 包装器
+- [mqtt-capture](tools/mqtt-capture/src/main.rs)：本地 MQTT 订阅抓包工具
+- [rumqttd.toml](examples/test/rumqttd.toml)：本地 broker 配置
+- [smoke-local-stack.ps1](scripts/smoke-local-stack.ps1)：一键验证 HTTP、reload、plugin、MQTT 主链路
+- [hardware-test-handoff.md](docs/hardware-test-handoff.md)：后续 VM / 边缘设备 / 工控机联调所需信息
+
+该脚本会自动：
+
+- 构建 workspace
+- 启动本地 MQTT broker
+- 启动 MQTT 抓包器
+- 启动 agent
+- 验证 `/healthz`、`/v1/snapshot`、`/v1/reload`
+- 验证 HTTP 重绑与 MQTT topic 捕获
 
 ## v0.2 契约
 

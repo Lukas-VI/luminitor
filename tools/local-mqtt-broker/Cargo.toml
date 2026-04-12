@@ -1,0 +1,12 @@
+[package]
+name = "local-mqtt-broker"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+config.workspace = true
+rumqttd.workspace = true
+tokio.workspace = true
