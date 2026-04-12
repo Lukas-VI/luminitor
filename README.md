@@ -37,7 +37,9 @@ Luminitor 是一个面向虚拟机、边缘设备、工控机和大量异构终�
 - 部署与集成示例：
   - Node-RED flow
   - Linux systemd service
-  - Windows Service 安装脚本
+  - Windows Service 安装/卸载脚本
+  - Ubuntu 远端部署脚本
+  - BusyBox 远端最小部署脚本
 
 ## 工程结构
 
@@ -91,6 +93,12 @@ Invoke-RestMethod http://127.0.0.1:9466/v1/snapshot
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\smoke-local-stack.ps1
+```
+
+6. 生成部署 bundle：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
 ```
 
 ## 配置说明
@@ -153,6 +161,38 @@ luminitor/+/+/metrics/+
 - 验证 `/healthz`、`/v1/snapshot`、`/v1/reload`
 - 验证 HTTP 重绑与 MQTT topic 捕获
 
+## 外部工具安装策略
+
+- 缺失调试或部署工具时，优先安装便携版到 `E:\Tools\luminitor`
+- 不把调试工具默认装到 `C:\`
+- 当前已落地的便携工具目录：
+  - `E:\Tools\luminitor\putty\plink.exe`
+  - `E:\Tools\luminitor\putty\pscp.exe`
+
+## 部署与远端脚本
+
+- [build-release-bundles.ps1](scripts/build-release-bundles.ps1)：生成 Windows 本机替代包、Ubuntu source bundle、BusyBox 部署模板
+- [deploy-ubuntu.ps1](scripts/deploy-ubuntu.ps1)：上传源码包并在 Ubuntu 远端构建、注册 systemd
+- [deploy-busybox.ps1](scripts/deploy-busybox.ps1)：上传最小二进制和配置到 BusyBox 设备
+- [remote-health-check.ps1](scripts/remote-health-check.ps1)：远端进程、`/healthz`、`/v1/snapshot` 检查
+- [collect-logs.ps1](scripts/collect-logs.ps1)：打包并拉取远端日志
+- [smoke-windows-service.ps1](scripts/smoke-windows-service.ps1)：本机 Windows service 回归
+
+## 真实目标状态
+
+- Ubuntu VM `192.168.31.135`
+  - 实测系统为 `Ubuntu 22.04`
+  - 已完成真实远端部署
+  - 已通过 `/healthz` 和 `/v1/snapshot`
+  - 已通过 systemd 常驻验证
+- T113 BusyBox `192.168.137.247`
+  - 已完成 SSH 接入与平台探测
+  - 已确认是 `armv7l`
+  - 当前尚未部署，阻塞点是 `armv7` Linux 二进制产物
+- Win10 VM `192.168.31.152`
+  - 当前未开放 SSH
+  - 本轮继续用本机替代 Windows 验证
+
 ## v0.2 契约
 
 - HTTP：
@@ -172,6 +212,8 @@ luminitor/+/+/metrics/+
 
 ## 后续方向
 
+- 增加 `armv7` 交叉编译链，打通 T113 真机部署
+- 在真实 Mosquitto / EMQX / Node-RED 组合上补一次端到端回归
 - 增加温度、风扇、SMART、GPU 等平台采集器
 - 增加电话卡、串口、Modbus 等工业插件示例
 - 补充配置签名、插件签名、审计日志

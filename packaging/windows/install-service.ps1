@@ -7,7 +7,8 @@ New-Item -ItemType Directory -Force -Path $targetRoot | Out-Null
 New-Item -ItemType Directory -Force -Path $configRoot | Out-Null
 
 Copy-Item ".\target\release\luminitor-agent.exe" "$targetRoot\luminitor-agent.exe" -Force
-Copy-Item ".\examples\config\luminitor.toml" "$configRoot\luminitor.toml" -Force
+Copy-Item ".\target\release\demo-plugin.exe" "$targetRoot\demo-plugin.exe" -Force
+Copy-Item ".\examples\config\windows-local.toml" "$configRoot\luminitor.toml" -Force
 
 if (Get-Service -Name "LuminitorAgent" -ErrorAction SilentlyContinue) {
     Stop-Service -Name "LuminitorAgent" -Force

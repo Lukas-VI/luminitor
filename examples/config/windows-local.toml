@@ -1,0 +1,33 @@
+[device]
+site = "windows-local"
+device_id = "windows-dev-host"
+name = "Windows Dev Host"
+tags = ["windows", "local"]
+
+[collector]
+interval_secs = 5
+heartbeat_secs = 30
+process_limit = 8
+
+[mqtt]
+enabled = false
+host = "127.0.0.1"
+port = 1883
+client_id = "luminitor-windows-dev-host"
+qos = 1
+tls = false
+buffer_limit = 33554432
+
+[http]
+enabled = true
+bind = "127.0.0.1:9466"
+
+[[plugins]]
+name = "demo-plugin"
+command = "C:\\Program Files\\Luminitor\\demo-plugin.exe"
+args = []
+interval_secs = 10
+timeout_millis = 3000
+restart_limit = 5
+restart_backoff_secs = 5
+cooldown_secs = 60

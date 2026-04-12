@@ -57,15 +57,56 @@
   - 新端口 `127.0.0.1:9477` 正常接管
   - 新插件周期配置生效
   - 本地 MQTT broker 能收到 `status` 与 `metrics/{collector}` 主题
+- 真实 Ubuntu VM `192.168.31.135` 实测结果：
+  - 远端系统实际自报为 `Ubuntu 22.04`，内核 `5.15.0-117-generic`
+  - 远端安装 Rust 成功
+  - 源码包远端编译成功
+  - systemd service 已注册并运行
+  - `/healthz` 正常
+  - `/v1/snapshot` 返回有效数据
+  - demo plugin 已被远端 service 拉起
+- T113 `192.168.137.247` 实测结果：
+  - SSH 可达且可执行命令
+  - `uname -a` 确认为 `armv7l`
+  - 运行时库确认为 `glibc 2.25`
+  - `/opt`、`/root`、`/tmp` 可写
+  - 无 `cargo` / `rustc` / `ldd`
 
 ## 当前已知限制
 
 - HTTP / WS 仍定位为本地调试面，未引入远程 TLS 终止
 - collector task 与 plugin supervisor 仍由主进程统一编排，没有拆成独立 OS 进程
 - 当前本地 MQTT 验证基于 `rumqttd`，还没有在真实 Mosquitto / EMQX / Node-RED 组合上做端到端回归
+- T113 仍缺少可执行的 `armv7` Linux 二进制，尚未完成真机部署
+- T113 更适合优先尝试 `armv7-unknown-linux-gnueabihf` 或兼容 `glibc 2.25` 的构建路线
+- Windows VM `192.168.31.152` 当前无远控入口，仍由本机替代验证
+
+## 部署矩阵
+
+- Windows 本机替代：
+  - 使用 `packaging/windows/install-service.ps1`
+  - 使用 `scripts/smoke-windows-service.ps1`
+- Ubuntu x86_64：
+  - 使用 `scripts/build-release-bundles.ps1`
+  - 使用 `scripts/deploy-ubuntu.ps1`
+  - 使用 `scripts/remote-health-check.ps1`
+  - 使用 `scripts/collect-logs.ps1`
+- T113 BusyBox：
+  - 使用 `scripts/deploy-busybox.ps1`
+  - 当前前提是先拿到 `armv7` 可执行文件
+
+## 工具安装策略
+
+- 调试与部署工具默认安装到 `E:\Tools\luminitor`
+- 当前已用到：
+  - `E:\Tools\luminitor\putty\plink.exe`
+  - `E:\Tools\luminitor\putty\pscp.exe`
+- 不使用默认安装到 `C:\` 的全局方式作为首选
 
 ## 下一阶段建议
 
+- 增加 `armv7` 交叉编译链，打通 T113 真机部署
+  - 首选 `armv7` + `glibc 2.25` 兼容路线
 - 在真实 Mosquitto / EMQX / Node-RED 组合上补一次端到端回归
 - 引入快照/批次 schema 文档和 JSON 示例
 - 增加平台传感器与工业插件样例

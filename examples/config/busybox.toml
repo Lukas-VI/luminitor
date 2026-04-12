@@ -1,0 +1,33 @@
+[device]
+site = "edge-lab"
+device_id = "t113-busybox"
+name = "T113 BusyBox"
+tags = ["busybox", "edge", "armv7"]
+
+[collector]
+interval_secs = 15
+heartbeat_secs = 60
+process_limit = 4
+
+[mqtt]
+enabled = false
+host = "127.0.0.1"
+port = 1883
+client_id = "luminitor-t113-busybox"
+qos = 1
+tls = false
+buffer_limit = 8388608
+
+[http]
+enabled = true
+bind = "127.0.0.1:9466"
+
+[[plugins]]
+name = "demo-plugin"
+command = "/opt/luminitor/demo-plugin"
+args = []
+interval_secs = 30
+timeout_millis = 3000
+restart_limit = 3
+restart_backoff_secs = 10
+cooldown_secs = 120
