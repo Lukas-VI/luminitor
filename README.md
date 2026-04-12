@@ -187,6 +187,7 @@ luminitor/+/+/metrics/+
 - [collect-logs.ps1](scripts/collect-logs.ps1)：打包并拉取远端日志
 - [smoke-windows-service.ps1](scripts/smoke-windows-service.ps1)：本机 Windows service 回归
 - [build-armv7-diagnostics.ps1](scripts/build-armv7-diagnostics.ps1)：T113 ABI 诊断梯度入口
+- [show-project-build-env.ps1](scripts/show-project-build-env.ps1)：查看当前仓库镜像和工具链状态
 - [setup-armv7-cross-ubuntu.ps1](scripts/setup-armv7-cross-ubuntu.ps1)：Ubuntu 远端 Zig/zigbuild 准备
 - [build-armv7-via-ubuntu.ps1](scripts/build-armv7-via-ubuntu.ps1)：通过 Ubuntu 远端交叉编译 `armv7`
 - [patch-armv7-loader.ps1](scripts/patch-armv7-loader.ps1)：修正 ARM ELF loader

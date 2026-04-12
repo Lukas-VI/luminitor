@@ -6,5 +6,12 @@ $env:CARGO_HOME = Join-Path $root ".cargo-home"
 $env:RUSTUP_DIST_SERVER = "https://rsproxy.cn"
 $env:RUSTUP_UPDATE_ROOT = "https://rsproxy.cn/rustup"
 
-$targetDir = Join-Path $root "target\dashboard"
-cargo run -p demo-dashboard --target-dir $targetDir -- examples/dashboard/devices.toml
+$existing = Get-NetTCPConnection -LocalPort 9580 -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($existing) {
+    Stop-Process -Id $existing.OwningProcess -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
+}
+
+$targetDir = Join-Path $root "target\dashboard-live"
+cargo build -p demo-dashboard --target-dir $targetDir
+& (Join-Path $targetDir "debug\demo-dashboard.exe") "examples/dashboard/devices.toml"

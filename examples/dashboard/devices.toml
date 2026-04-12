@@ -12,7 +12,7 @@ host = "192.168.31.135"
 user = "root"
 password = "1"
 host_key = "SHA256:B+jhoFQsJ+EIT6BEny+jO4R6bTctzKGe2Ikxhdxfq6w"
-command = "sh -lc 'wget -qO- http://127.0.0.1:9466/healthz 2>/dev/null || curl -fsS http://127.0.0.1:9466/healthz'"
+command = "sh -lc 'python3 - <<''PY''\nimport json, urllib.request\nhealth = json.loads(urllib.request.urlopen(\"http://127.0.0.1:9466/healthz\", timeout=3).read().decode())\nsnapshot = json.loads(urllib.request.urlopen(\"http://127.0.0.1:9466/v1/snapshot\", timeout=3).read().decode())\nmetrics = snapshot.get(\"metrics\", [])\ndef pick(c,m):\n    for item in metrics:\n        if item.get(\"collector\") == c and item.get(\"metric\") == m:\n            return item.get(\"value\")\n    return None\nprint(json.dumps({\"ok\": health.get(\"ok\", False), \"last_snapshot_at\": health.get(\"last_snapshot_at\"), \"agent_version\": snapshot.get(\"agent_version\"), \"config_version\": snapshot.get(\"config_version\"), \"cpu_percent\": pick(\"system\", \"cpu.usage_percent\"), \"memory_used_bytes\": pick(\"system\", \"memory.used_bytes\"), \"memory_total_bytes\": pick(\"system\", \"memory.total_bytes\"), \"disk_available_bytes\": pick(\"system\", \"disk.available_bytes\")}))\nPY'"
 
 [[device]]
 name = "t113-probe"

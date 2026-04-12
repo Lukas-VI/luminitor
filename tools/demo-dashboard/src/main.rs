@@ -289,11 +289,14 @@ async fn fetch_ssh(device: &DeviceConfig) -> DeviceStatus {
                 .as_ref()
                 .and_then(|value| value.get("last_snapshot_at"))
                 .and_then(|value| value.as_u64());
+            let segfault = stdout.contains("Segmentation fault") || stderr.contains("Segmentation fault");
             DeviceStatus {
                 name: device.name.clone(),
                 mode: device.mode.clone(),
-                ok: json_ok.unwrap_or(output.status.success()),
-                summary: if let Some(ok) = json_ok {
+                ok: if segfault { false } else { json_ok.unwrap_or(output.status.success()) },
+                summary: if segfault {
+                    "segfault".to_string()
+                } else if let Some(ok) = json_ok {
                     if ok {
                         "ssh_exec json ok".to_string()
                     } else {

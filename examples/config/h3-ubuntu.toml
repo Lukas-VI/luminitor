@@ -1,0 +1,33 @@
+[device]
+site = "edge-lab"
+device_id = "allwinner-h3-ubuntu"
+name = "Allwinner H3 Ubuntu"
+tags = ["edge", "armhf", "ubuntu", "h3"]
+
+[collector]
+interval_secs = 10
+heartbeat_secs = 30
+process_limit = 6
+
+[mqtt]
+enabled = false
+host = "127.0.0.1"
+port = 1883
+client_id = "luminitor-allwinner-h3-ubuntu"
+qos = 1
+tls = false
+buffer_limit = 8388608
+
+[http]
+enabled = true
+bind = "127.0.0.1:9466"
+
+[[plugins]]
+name = "demo-plugin"
+command = "/opt/luminitor/current/demo-plugin"
+args = []
+interval_secs = 30
+timeout_millis = 3000
+restart_limit = 3
+restart_backoff_secs = 10
+cooldown_secs = 120

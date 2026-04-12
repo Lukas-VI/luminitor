@@ -8,13 +8,7 @@ $env:CARGO_HOME = Join-Path $root ".cargo-home"
 $outputDir = Join-Path $root "dist\busybox-armv7\diagnostics"
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
 
-@'
-#include <stdio.h>
-int main(void) {
-  puts("probe-c ok");
-  return 0;
-}
-'@ | Set-Content -Path (Join-Path $outputDir "probe-c.c") -NoNewline
+Copy-Item ".\tools\probe-c\probe.c" (Join-Path $outputDir "probe-c.c") -Force
 
 Write-Host "Diagnostics manifest:"
 Write-Host "- probe-c source: $outputDir\\probe-c.c"
