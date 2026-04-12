@@ -1,0 +1,18 @@
+[package]
+name = "luminitor-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+luminitor-collectors-platform = { path = "../collectors-platform" }
+luminitor-collectors-system = { path = "../collectors-system" }
+luminitor-core = { path = "../core" }
+luminitor-plugin-host = { path = "../plugin-host" }
+luminitor-transport-httpws = { path = "../transport-httpws" }
+luminitor-transport-mqtt = { path = "../transport-mqtt" }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

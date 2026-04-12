@@ -1,0 +1,16 @@
+[Unit]
+Description=Luminitor Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/luminitor
+ExecStart=/opt/luminitor/luminitor-agent --config /etc/luminitor/luminitor.toml
+Restart=always
+RestartSec=5
+User=luminitor
+Group=luminitor
+
+[Install]
+WantedBy=multi-user.target

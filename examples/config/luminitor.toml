@@ -1,0 +1,33 @@
+[device]
+site = "factory-a"
+device_id = "edge-node-01"
+name = "Edge Node 01"
+tags = ["edge", "demo"]
+
+[collector]
+interval_secs = 5
+heartbeat_secs = 30
+process_limit = 8
+
+[mqtt]
+enabled = false
+host = "127.0.0.1"
+port = 8883
+client_id = "luminitor-edge-node-01"
+qos = 1
+tls = true
+buffer_limit = 33554432
+
+[http]
+enabled = true
+bind = "127.0.0.1:9466"
+
+[[plugins]]
+name = "demo-plugin"
+command = "target/debug/demo-plugin.exe"
+args = []
+interval_secs = 10
+timeout_millis = 3000
+restart_limit = 5
+restart_backoff_secs = 5
+cooldown_secs = 60

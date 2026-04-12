@@ -1,0 +1,12 @@
+[package]
+name = "luminitor-collectors-platform"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "luminitor_collectors_platform"
+path = "src/lib.rs"
+
+[dependencies]
+luminitor-core = { path = "../core" }

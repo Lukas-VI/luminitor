@@ -1,0 +1,70 @@
+# Luminitor v0.2 Delivery Note
+
+## 本阶段已完成
+
+- 冻结最小对外接口：
+  - `GET /healthz`
+  - `GET /v1/snapshot`
+  - `GET /v1/config`
+  - `POST /v1/reload`
+  - `GET /ws/live`
+  - `luminitor/{site}/{device_id}/status`
+  - `luminitor/{site}/{device_id}/metrics/{collector}`
+- 将消息模型统一到 `luminitor-core`
+  - `SnapshotV1`
+  - `CollectorBatchV1`
+  - `StatusV1`
+  - `PluginManifestV1`
+  - `PluginMetricsV1`
+- MQTT 改为按 collector 分 topic 发布，不再发布整包 snapshot
+- MQTT 状态消息使用 retain，指标消息不 retain
+- HTTP / WS / MQTT 均具备可重建句柄
+- `POST /v1/reload` 支持：
+  - 重新装载配置
+  - 变更时重建 HTTP 服务
+  - 变更时重建 MQTT 客户端
+  - 变更时重建插件 supervisor
+  - 仅调度变化时重建 interval / heartbeat
+- 插件治理已加入：
+  - `restart_limit`
+  - `restart_backoff_secs`
+  - `cooldown_secs`
+  - 启动失败和采集失败的统一退避
+- 自动化测试从 `0` 提升到覆盖：
+  - core 序列化与分组
+  - mqtt topic / retain / buffer
+  - plugin supervisor 退避与冷却
+  - agent reload plan 判定
+
+## 验收结果
+
+- `cargo check --workspace` 通过
+- `cargo test --workspace` 通过
+- `cargo build --workspace` 通过
+- `cargo build --workspace --release` 通过
+- 本地 smoke 验收目标：
+  - `/healthz`
+  - `/v1/snapshot`
+  - `/v1/config`
+  - `/v1/reload`
+  - demo plugin 周期指标
+  - reload 后 HTTP 重绑
+- 本地 smoke 实测结果：
+  - 初始 `/healthz` 正常
+  - 初始 snapshot 含 demo plugin 指标
+  - `POST /v1/reload` 后旧端口关闭
+  - 新端口 `127.0.0.1:9477` 正常接管
+  - 新插件周期配置生效
+
+## 当前已知限制
+
+- 本地环境没有现成 MQTT broker 工具，真实 broker 订阅验收需要后续补一个测试环境
+- HTTP / WS 仍定位为本地调试面，未引入远程 TLS 终止
+- collector task 与 plugin supervisor 仍由主进程统一编排，没有拆成独立 OS 进程
+
+## 下一阶段建议
+
+- 增加一个可自动拉起的本地测试 broker，把 MQTT 集成验收纳入 CI
+- 引入快照/批次 schema 文档和 JSON 示例
+- 增加平台传感器与工业插件样例
+- 补充长期运行压测、句柄增长监控、断线恢复测试

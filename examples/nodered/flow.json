@@ -1,0 +1,45 @@
+[
+  {
+    "id": "luminitor-mqtt-in",
+    "type": "mqtt in",
+    "z": "luminitor-flow",
+    "name": "Luminitor Metrics",
+    "topic": "luminitor/+/+/metrics/+",
+    "qos": "1",
+    "datatype": "json",
+    "broker": "mqtt-broker",
+    "nl": false,
+    "rap": true,
+    "rh": 0,
+    "x": 180,
+    "y": 120,
+    "wires": [["luminitor-debug"]]
+  },
+  {
+    "id": "luminitor-debug",
+    "type": "debug",
+    "z": "luminitor-flow",
+    "name": "metrics",
+    "active": true,
+    "tosidebar": true,
+    "console": false,
+    "tostatus": false,
+    "complete": "true",
+    "targetType": "full",
+    "x": 430,
+    "y": 120,
+    "wires": []
+  },
+  {
+    "id": "mqtt-broker",
+    "type": "mqtt-broker",
+    "name": "Local Broker",
+    "broker": "127.0.0.1",
+    "port": "1883",
+    "clientid": "",
+    "usetls": false,
+    "protocolVersion": "4",
+    "keepalive": "60",
+    "cleansession": true
+  }
+]
