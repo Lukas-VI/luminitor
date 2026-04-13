@@ -1,0 +1,39 @@
+# Windows 客户机接入公网 MQTT 服务器示例
+# 当前推荐先用于生产试点 / 灰度验证。
+# 如果 broker 直接暴露公网，优先使用域名 + 有效 TLS 证书。
+
+[device]
+site = "customer-a"
+device_id = "win-client-001"
+name = "Customer Windows 001"
+tags = ["windows", "production-pilot"]
+
+[collector]
+interval_secs = 5
+heartbeat_secs = 30
+process_limit = 8
+
+[mqtt]
+enabled = true
+host = "broker.example.com"
+port = 8883
+client_id = "luminitor-win-client-001"
+qos = 1
+tls = true
+username = "device_user"
+password = "replace_me"
+buffer_limit = 33554432
+
+[http]
+enabled = true
+bind = "127.0.0.1:9466"
+
+[[plugins]]
+name = "demo-plugin"
+command = "C:\\Program Files\\Luminitor\\demo-plugin.exe"
+args = []
+interval_secs = 30
+timeout_millis = 3000
+restart_limit = 5
+restart_backoff_secs = 5
+cooldown_secs = 60

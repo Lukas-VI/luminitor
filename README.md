@@ -7,6 +7,26 @@ Luminitor 是一个面向虚拟机、边缘设备、工控机和大量异构终�
 - 同时暴露本地 `HTTP` 和 `WebSocket` 用于健康检查、快照查看和实时流
 - 支持外部进程插件，便于扩展温度、电话卡、串口、工业协议等采集项
 
+## 现在能不能下放生产测试
+
+可以，但当前阶段更准确的定位是：
+
+- `生产试点`
+- `灰度验证`
+- `受控客户环境测试`
+
+而不是“完整商用成品平台”。
+
+当前最稳妥的架构不是传统重型 C/S，而是：
+
+`客户机 agent -> MQTT Broker -> Node-RED / 数据库 / 告警系统`
+
+这意味着：
+
+- 服务器端当前主要是 `Broker + Consumer`
+- 客户机端当前主要是 `Luminitor Agent`
+- 项目还没有完整的 Hub、租户、远程策略下发、自动升级与完整运维后台
+
 ## 当前已实现
 
 - Rust workspace 工程结构
@@ -101,6 +121,207 @@ powershell -ExecutionPolicy Bypass -File .\scripts\smoke-local-stack.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
 ```
 
+## 生产试点推荐拓扑
+
+当前推荐的试点部署方式：
+
+1. 一台公网或内网 Ubuntu x86_64 服务器
+2. 在服务器上部署 MQTT Broker
+3. 可选部署 Node-RED / 时序库存储 / 告警系统
+4. 每台 Windows / Ubuntu 客户机运行一个 `luminitor-agent`
+5. 客户机主动连 Broker，不要求服务端反向探测客户端
+
+对公网环境，当前推荐优先级：
+
+1. `域名 + 有效 TLS 证书 + mqtt.tls = true`
+2. `VPN / 专线 / 内网 + mqtt.tls = false`
+3. `直接公网 IP + 明文 MQTT`
+
+第 3 种只建议短期测试，不建议长期生产。
+
+详细说明见 [production-pilot.md](docs/production-pilot.md)。
+
+## 服务器怎么配
+
+当前项目本身不是服务器端控制台，服务器建议至少具备：
+
+- MQTT Broker
+- Node-RED 或其他消费端
+- 可选数据库 / 告警系统
+
+当前项目能直接接入的最小服务器模型：
+
+- 一台公网 Ubuntu x86_64 服务器
+- Broker 监听：
+  - `1883` 内网试点
+  - `8883` 公网 TLS
+- Node-RED 监听：
+  - `1880`
+
+服务器侧你现在主要要准备的是：
+
+- 公网 IP 或域名
+- Broker 用户名 / 密码
+- 如果用 TLS，证书必须是客户端系统信任的有效证书
+
+## 公网 IP / 域名怎么配
+
+当前客户端配置只需要知道 Broker 地址，不需要知道 Node-RED 地址。
+
+推荐两种填法：
+
+1. 用域名：
+
+```toml
+[mqtt]
+enabled = true
+host = "broker.example.com"
+port = 8883
+tls = true
+username = "device_user"
+password = "replace_me"
+```
+
+2. 用内网或 VPN 地址：
+
+```toml
+[mqtt]
+enabled = true
+host = "10.0.0.10"
+port = 1883
+tls = false
+username = "device_user"
+password = "replace_me"
+```
+
+说明：
+
+- 如果你直接填公网 IP 且使用 `tls = true`，当前阶段并不推荐。
+- 更稳妥的是用域名并挂有效证书，或者先走 VPN/内网。
+
+## Windows 客户机怎么配
+
+推荐配置模板：
+
+- [windows-production-public.toml](examples/config/windows-production-public.toml)
+
+推荐部署路径：
+
+- 程序：`C:\Program Files\Luminitor`
+- 配置：`C:\ProgramData\Luminitor\luminitor.toml`
+
+推荐部署步骤：
+
+1. 构建 release：
+
+```powershell
+cargo build --release --workspace
+```
+
+2. 把配置模板改成你的服务器地址、用户名、密码。
+
+3. 安装服务：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\windows\install-service.ps1
+```
+
+4. 验证：
+
+```powershell
+Invoke-RestMethod http://127.0.0.1:9466/healthz
+Invoke-RestMethod http://127.0.0.1:9466/v1/snapshot
+```
+
+5. 如需卸载：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\packaging\windows\uninstall-service.ps1
+```
+
+## Ubuntu x86 客户机怎么配
+
+推荐配置模板：
+
+- [ubuntu-x86-production-public.toml](examples/config/ubuntu-x86-production-public.toml)
+
+推荐部署路径：
+
+- 程序：`/opt/luminitor/current`
+- 日志：`/opt/luminitor/shared/logs`
+- service：`/etc/systemd/system/luminitor.service`
+
+推荐部署方式有两种：
+
+1. 在目标机本地构建并安装：
+
+```bash
+cargo build --release --workspace
+sudo sh packaging/linux/install.sh
+```
+
+2. 从开发机远端部署：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\deploy-ubuntu.ps1 `
+  -RemoteHost <ubuntu-ip> `
+  -User root `
+  -Password <password> `
+  -ConfigPath .\examples\config\ubuntu-x86-production-public.toml `
+  -InstallRust
+```
+
+安装完成后验证：
+
+```bash
+systemctl status luminitor --no-pager
+curl http://127.0.0.1:9466/healthz
+curl http://127.0.0.1:9466/v1/snapshot
+```
+
+## 客户机怎么接服务器
+
+最核心就是这几个字段：
+
+- `device.site`
+- `device.device_id`
+- `mqtt.host`
+- `mqtt.port`
+- `mqtt.tls`
+- `mqtt.username`
+- `mqtt.password`
+
+其中：
+
+- `device_id` 必须全局唯一
+- `site` 用于逻辑分组，比如客户名、工厂名、区域名
+- 每台客户机只要能连上 Broker，就能开始推送
+
+当前 MQTT 主题固定为：
+
+- `luminitor/{site}/{device_id}/status`
+- `luminitor/{site}/{device_id}/metrics/{collector}`
+
+## 当前阶段做不到什么
+
+如果你的要求是“现在就面向客户即开即用、零培训、零二次封装”，当前项目还没完全达到。
+
+当前还缺：
+
+- 完整 Hub / 后台管理控制台
+- 面向客户的一键安装器
+- 完整远程配置下发
+- 自动升级 / 回滚
+- 设备签名 / 证书链自定义配置
+- 完整租户/权限模型
+
+但它现在已经能支持：
+
+- 生产试点
+- 受控环境客户验证
+- 小规模部署
+- 与既有 MQTT / Node-RED 体系对接
+
 ## 配置说明
 
 示例配置见 [examples/config/luminitor.toml](examples/config/luminitor.toml)。
@@ -120,6 +341,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
 - 示例插件路径当前按 Windows 调试构建填写为 `target/debug/demo-plugin.exe`
 - Linux 下请改成 `target/debug/demo-plugin`
 - 插件支持 `restart_limit`、`restart_backoff_secs`、`cooldown_secs`
+
+生产试点模板：
+
+- [windows-production-public.toml](examples/config/windows-production-public.toml)
+- [ubuntu-x86-production-public.toml](examples/config/ubuntu-x86-production-public.toml)
 
 ## 插件协议
 

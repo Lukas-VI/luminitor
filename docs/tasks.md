@@ -54,11 +54,20 @@
 - [x] Ubuntu x86_64 source/deploy bundle
 - [ ] H3 Ubuntu armhf bundle
 - [ ] Dist manifest with SHA256 for each artifact
+- [ ] Customer-facing release bundle with minimal docs and example configs
+
+### P5.1 Production pilot
+- [ ] Server-side public deployment guide
+- [ ] Windows customer pilot guide
+- [ ] Ubuntu x86 customer pilot guide
+- [ ] Public broker / domain / TLS recommendations and validation checklist
+- [ ] One-command package export for customer handoff
 
 ### P6. Documentation hygiene
 - [x] `plan.md`
 - [x] `session-summary.md`
 - [x] `cross-compile-armv7.md`
+- [x] `production-pilot.md`
 - [ ] H3 Ubuntu runtime/deploy note
 - [ ] Short "how to demo" note
 
