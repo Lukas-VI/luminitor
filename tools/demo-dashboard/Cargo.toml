@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 anyhow.workspace = true
 axum.workspace = true
+luminitor-core = { path = "../../crates/core" }
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true

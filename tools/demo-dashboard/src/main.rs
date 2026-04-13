@@ -22,6 +22,8 @@ struct AppState {
 struct DashboardConfig {
     #[serde(default = "default_bind")]
     bind: String,
+    #[serde(default = "default_packages_dir")]
+    packages_dir: String,
     #[serde(default)]
     device: Vec<DeviceConfig>,
 }
@@ -60,6 +62,22 @@ struct DeviceStatus {
     raw_error: Option<String>,
 }
 
+#[derive(Debug, Serialize)]
+struct PackageInfo {
+    name: String,
+    size_bytes: u64,
+}
+
+#[derive(Debug, Serialize)]
+struct DashboardPayload {
+    generated_at: u64,
+    device_count: usize,
+    online_count: usize,
+    issue_count: usize,
+    packages: Vec<PackageInfo>,
+    devices: Vec<DeviceStatus>,
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let config_path = std::env::args()
@@ -81,6 +99,7 @@ async fn main() -> Result<()> {
     let app = Router::new()
         .route("/", get(index))
         .route("/api/devices", get(devices))
+        .route("/api/dashboard", get(dashboard))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
@@ -92,6 +111,10 @@ fn default_bind() -> String {
     "127.0.0.1:9580".to_string()
 }
 
+fn default_packages_dir() -> String {
+    "dist/packages".to_string()
+}
+
 async fn index() -> Html<&'static str> {
     Html(
         r#"<!doctype html>
@@ -99,19 +122,24 @@ async fn index() -> Html<&'static str> {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Luminitor Demo Dashboard</title>
+  <title>Luminitor Hub Beta</title>
   <style>
-    :root { color-scheme: light; --bg:#f3f0e8; --card:#fffaf2; --ink:#182022; --muted:#6b706e; --line:#d5c9b6; --good:#1f7a45; --bad:#9a3412; --accent:#0f766e; }
+    :root { color-scheme: light; --bg:#f3f0e8; --card:#fffaf2; --ink:#182022; --muted:#6b706e; --line:#d5c9b6; --good:#1f7a45; --bad:#9a3412; --accent:#0f766e; --warn:#9a6b12; }
     body { margin:0; font-family: "Segoe UI", "Noto Sans SC", sans-serif; background:linear-gradient(135deg,#f3f0e8,#e7edf2); color:var(--ink); }
-    main { max-width:1200px; margin:0 auto; padding:32px 20px 56px; }
+    main { max-width:1280px; margin:0 auto; padding:32px 20px 56px; }
     h1 { margin:0 0 8px; font-size:32px; }
     p { margin:0 0 24px; color:var(--muted); }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:18px; }
+    .stat { background:#fdf7ed; border:1px solid var(--line); border-radius:16px; padding:16px; }
+    .stat strong { display:block; font-size:28px; margin-top:8px; }
+    .packages { background:#fffaf2; border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
     .head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
     .badge { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
     .ok { background:#dcfce7; color:var(--good); }
     .bad { background:#fee2e2; color:var(--bad); }
+    .warn { background:#fef3c7; color:var(--warn); }
     .kv { display:grid; grid-template-columns:1fr auto; gap:8px 12px; font-size:14px; }
     .kv span:nth-child(odd) { color:var(--muted); }
     pre { margin-top:14px; padding:12px; border-radius:12px; background:#f6efe4; overflow:auto; font-size:12px; }
@@ -119,14 +147,29 @@ async fn index() -> Html<&'static str> {
 </head>
 <body>
   <main>
-    <h1>Luminitor Demo Dashboard</h1>
-    <p>本机 Windows 替代节点、Ubuntu VM、T113 当前状态统一展示。页面每 5 秒刷新。</p>
+    <h1>Luminitor Hub Beta</h1>
+    <p>首个 beta 期的统一设备视图。页面每 5 秒刷新，聚合本机、Ubuntu 与 ARM 边缘状态。</p>
+    <section class="stats" id="stats"></section>
+    <section class="packages">
+      <h2>Installer Artifacts</h2>
+      <div id="packages">loading...</div>
+    </section>
     <div id="grid" class="grid"></div>
   </main>
   <script>
     async function refresh() {
-      const res = await fetch('/api/devices');
-      const items = await res.json();
+      const res = await fetch('/api/dashboard');
+      const payload = await res.json();
+      const items = payload.devices;
+      const stats = document.getElementById('stats');
+      stats.innerHTML = `
+        <section class="stat"><span>Devices</span><strong>${payload.device_count}</strong></section>
+        <section class="stat"><span>Online</span><strong>${payload.online_count}</strong></section>
+        <section class="stat"><span>Issues</span><strong>${payload.issue_count}</strong></section>
+        <section class="stat"><span>Updated</span><strong>${payload.generated_at}</strong></section>
+      `;
+      const packages = document.getElementById('packages');
+      packages.innerHTML = payload.packages.map(pkg => `${pkg.name} (${pkg.size_bytes} bytes)`).join('<br/>') || 'no packages';
       const grid = document.getElementById('grid');
       grid.innerHTML = items.map(item => `
         <section class="card">
@@ -135,7 +178,7 @@ async fn index() -> Html<&'static str> {
               <strong>${item.name}</strong><br/>
               <small>${item.mode}</small>
             </div>
-            <span class="badge ${item.ok ? 'ok' : 'bad'}">${item.ok ? 'ONLINE' : 'ISSUE'}</span>
+            <span class="badge ${item.ok ? 'ok' : (item.summary === 'segfault' ? 'bad' : 'warn')}">${item.ok ? 'ONLINE' : 'ISSUE'}</span>
           </div>
           <div class="kv">
             <span>Summary</span><span>${item.summary ?? '-'}</span>
@@ -158,6 +201,24 @@ async fn index() -> Html<&'static str> {
 }
 
 async fn devices(State(state): State<AppState>) -> Json<Vec<DeviceStatus>> {
+    Json(load_devices(&state).await)
+}
+
+async fn dashboard(State(state): State<AppState>) -> Json<DashboardPayload> {
+    let devices = load_devices(&state).await;
+    let online_count = devices.iter().filter(|item| item.ok).count();
+    let issue_count = devices.len().saturating_sub(online_count);
+    Json(DashboardPayload {
+        generated_at: luminitor_core::unix_timestamp_secs(),
+        device_count: devices.len(),
+        online_count,
+        issue_count,
+        packages: load_packages(&state.config.packages_dir),
+        devices,
+    })
+}
+
+async fn load_devices(state: &AppState) -> Vec<DeviceStatus> {
     let mut statuses = Vec::new();
     for device in &state.config.device {
         let status = match device.mode.as_str() {
@@ -180,7 +241,25 @@ async fn devices(State(state): State<AppState>) -> Json<Vec<DeviceStatus>> {
         };
         statuses.push(status);
     }
-    Json(statuses)
+    statuses
+}
+
+fn load_packages(path: &str) -> Vec<PackageInfo> {
+    let mut packages = Vec::new();
+    if let Ok(entries) = fs::read_dir(path) {
+        for entry in entries.flatten() {
+            if let Ok(metadata) = entry.metadata() {
+                if metadata.is_file() {
+                    packages.push(PackageInfo {
+                        name: entry.file_name().to_string_lossy().to_string(),
+                        size_bytes: metadata.len(),
+                    });
+                }
+            }
+        }
+        packages.sort_by(|a, b| a.name.cmp(&b.name));
+    }
+    packages
 }
 
 async fn fetch_http(client: &reqwest::Client, device: &DeviceConfig) -> DeviceStatus {
