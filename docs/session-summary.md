@@ -27,3 +27,26 @@
   - keep repo-local mirror only
   - continue T113 ABI diagnostics ladder
   - reduce T113 feature surface and/or sysroot mismatch
+
+## 2026-04-14
+
+- Local server demo
+  - added `Broker + Node-RED + Hub + local agent` runnable chain
+  - Node-RED runtime is now reproducible from repo files plus `npm ci`
+  - Hub can now ingest Node-RED aggregated device feed
+- Verified locally
+  - `GET http://127.0.0.1:1880/luminitor/devices` returned merged device summary
+  - `GET http://127.0.0.1:9580/api/dashboard` returned packages plus online/error devices
+  - current visible state:
+    - `factory-a/edge-node-01` online via Node-RED
+    - `t113-probe` shown as timeout/error state
+- Recent commits
+  - `66a868e` production pilot docs
+  - `ff3b2bd` beta bundles and hub api
+- Current blockers
+  - T113 still not runnable for agent workload
+  - H3 Ubuntu target not attached yet
+- Next actions
+  - keep hardening Hub beta into real control plane
+  - add one-command customer handoff bundle path
+  - continue T113 ABI diagnostics and H3 onboarding

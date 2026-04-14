@@ -77,7 +77,7 @@
 
 - HTTP / WS 仍定位为本地调试面，未引入远程 TLS 终止
 - collector task 与 plugin supervisor 仍由主进程统一编排，没有拆成独立 OS 进程
-- 当前本地 MQTT 验证基于 `rumqttd`，还没有在真实 Mosquitto / EMQX / Node-RED 组合上做端到端回归
+- 当前本地 MQTT 验证已覆盖 `rumqttd + Node-RED + Hub` 端到端链路，但还没有在真实 Mosquitto / EMQX 公网部署上做回归
 - T113 仍缺少可执行的 `armv7` Linux 二进制，尚未完成真机部署
 - T113 更适合优先尝试 `armv7-unknown-linux-gnueabihf` 或兼容 `glibc 2.25` 的构建路线
 - 当前已经排除“仅业务代码导致崩溃”的可能，问题收敛到交叉编译链 / ABI 兼容性
@@ -111,19 +111,20 @@
 - 已新增临时 Web 面板 `tools/demo-dashboard`
 - 当前设备接入方式：
   - Windows 本机：`direct_http`
-  - Ubuntu：`ssh_exec` 拉取远端 `/healthz`
+  - Ubuntu：`ssh_exec` 拉取远端摘要
+  - Node-RED：`feed_http` 拉取聚合设备接口
   - T113：`ssh_exec` 拉取 probe 状态
 - 当前页面可清晰展示：
-  - Windows 在线且有快照摘要
+  - Node-RED 聚合后的设备摘要
   - Ubuntu 在线且有最近 snapshot 时间
-  - T113 当前仍处于 segfault 状态
+  - T113 当前错误态或 segfault 状态
 
 ## 下一阶段建议
 
 - 增加 `armv7` 交叉编译链，打通 T113 真机部署
   - 首选 `armv7` + `glibc 2.25` 兼容路线
   - 下一步优先改用更贴近目标板的 sysroot 或原生构建路线
-- 在真实 Mosquitto / EMQX / Node-RED 组合上补一次端到端回归
+- 在真实 Mosquitto / EMQX / Node-RED 组合上补一次公网/服务器端回归
 - 引入快照/批次 schema 文档和 JSON 示例
 - 增加平台传感器与工业插件样例
 - 补充长期运行压测、句柄增长监控、断线恢复测试

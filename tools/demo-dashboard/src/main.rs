@@ -71,6 +71,7 @@ struct PackageInfo {
 #[derive(Debug, Serialize)]
 struct DashboardPayload {
     generated_at: u64,
+    hub_version: String,
     device_count: usize,
     online_count: usize,
     issue_count: usize,
@@ -148,7 +149,7 @@ async fn index() -> Html<&'static str> {
 <body>
   <main>
     <h1>Luminitor Hub Beta</h1>
-    <p>首个 beta 期的统一设备视图。页面每 5 秒刷新，聚合本机、Ubuntu 与 ARM 边缘状态。</p>
+    <p>首个 beta 期的统一设备视图。页面每 5 秒刷新，聚合 agent、Node-RED 与边缘诊断结果。</p>
     <section class="stats" id="stats"></section>
     <section class="packages">
       <h2>Installer Artifacts</h2>
@@ -163,13 +164,14 @@ async fn index() -> Html<&'static str> {
       const items = payload.devices;
       const stats = document.getElementById('stats');
       stats.innerHTML = `
+        <section class="stat"><span>Hub</span><strong>${payload.hub_version}</strong></section>
         <section class="stat"><span>Devices</span><strong>${payload.device_count}</strong></section>
         <section class="stat"><span>Online</span><strong>${payload.online_count}</strong></section>
         <section class="stat"><span>Issues</span><strong>${payload.issue_count}</strong></section>
         <section class="stat"><span>Updated</span><strong>${payload.generated_at}</strong></section>
       `;
       const packages = document.getElementById('packages');
-      packages.innerHTML = payload.packages.map(pkg => `${pkg.name} (${pkg.size_bytes} bytes)`).join('<br/>') || 'no packages';
+      packages.innerHTML = payload.packages.map(pkg => `<div>${pkg.name} (${pkg.size_bytes} bytes)</div>`).join('') || 'no packages';
       const grid = document.getElementById('grid');
       grid.innerHTML = items.map(item => `
         <section class="card">
@@ -210,6 +212,7 @@ async fn dashboard(State(state): State<AppState>) -> Json<DashboardPayload> {
     let issue_count = devices.len().saturating_sub(online_count);
     Json(DashboardPayload {
         generated_at: luminitor_core::unix_timestamp_secs(),
+        hub_version: env!("CARGO_PKG_VERSION").to_string(),
         device_count: devices.len(),
         online_count,
         issue_count,
@@ -221,10 +224,11 @@ async fn dashboard(State(state): State<AppState>) -> Json<DashboardPayload> {
 async fn load_devices(state: &AppState) -> Vec<DeviceStatus> {
     let mut statuses = Vec::new();
     for device in &state.config.device {
-        let status = match device.mode.as_str() {
-            "direct_http" => fetch_http(&state.client, device).await,
-            "ssh_exec" => fetch_ssh(device).await,
-            _ => DeviceStatus {
+        let items = match device.mode.as_str() {
+            "direct_http" => vec![fetch_http(&state.client, device).await],
+            "ssh_exec" => vec![fetch_ssh(device).await],
+            "feed_http" => fetch_feed_http(&state.client, device).await,
+            _ => vec![DeviceStatus {
                 name: device.name.clone(),
                 mode: device.mode.clone(),
                 ok: false,
@@ -237,10 +241,11 @@ async fn load_devices(state: &AppState) -> Vec<DeviceStatus> {
                 agent_version: None,
                 config_version: None,
                 raw_error: Some("unsupported mode".to_string()),
-            },
+            }],
         };
-        statuses.push(status);
+        statuses.extend(items);
     }
+    statuses.sort_by(|a, b| a.name.cmp(&b.name));
     statuses
 }
 
@@ -283,9 +288,12 @@ async fn fetch_http(client: &reqwest::Client, device: &DeviceConfig) -> DeviceSt
                 .as_ref()
                 .and_then(|v| v.get("last_snapshot_at"))
                 .and_then(|v| v.as_u64());
-            let cpu_percent = extract_metric_number(snapshot_json.as_ref(), "system", "cpu.usage_percent");
-            let memory_used_bytes = extract_metric_integer(snapshot_json.as_ref(), "system", "memory.used_bytes");
-            let memory_total_bytes = extract_metric_integer(snapshot_json.as_ref(), "system", "memory.total_bytes");
+            let cpu_percent =
+                extract_metric_number(snapshot_json.as_ref(), "system", "cpu.usage_percent");
+            let memory_used_bytes =
+                extract_metric_integer(snapshot_json.as_ref(), "system", "memory.used_bytes");
+            let memory_total_bytes =
+                extract_metric_integer(snapshot_json.as_ref(), "system", "memory.total_bytes");
             let disk_available_bytes =
                 extract_metric_integer(snapshot_json.as_ref(), "system", "disk.available_bytes");
             let agent_version = snapshot_json
@@ -303,7 +311,11 @@ async fn fetch_http(client: &reqwest::Client, device: &DeviceConfig) -> DeviceSt
                 name: device.name.clone(),
                 mode: device.mode.clone(),
                 ok,
-                summary: if ok { "direct_http ok".to_string() } else { "health returned false".to_string() },
+                summary: if ok {
+                    "direct_http ok".to_string()
+                } else {
+                    "health returned false".to_string()
+                },
                 last_snapshot_at,
                 cpu_percent,
                 memory_used_bytes,
@@ -335,13 +347,143 @@ async fn fetch_http(client: &reqwest::Client, device: &DeviceConfig) -> DeviceSt
     }
 }
 
+async fn fetch_feed_http(client: &reqwest::Client, device: &DeviceConfig) -> Vec<DeviceStatus> {
+    let url = device.base_url.clone().unwrap_or_default();
+    let response = client.get(&url).send().await;
+
+    match response {
+        Ok(response) => match response.json::<Value>().await {
+            Ok(payload) => {
+                let devices = payload
+                    .get("devices")
+                    .and_then(Value::as_array)
+                    .cloned()
+                    .unwrap_or_default();
+
+                if devices.is_empty() {
+                    return vec![DeviceStatus {
+                        name: device.name.clone(),
+                        mode: device.mode.clone(),
+                        ok: false,
+                        summary: "feed_http returned no devices".to_string(),
+                        last_snapshot_at: None,
+                        cpu_percent: None,
+                        memory_used_bytes: None,
+                        memory_total_bytes: None,
+                        disk_available_bytes: None,
+                        agent_version: None,
+                        config_version: None,
+                        raw_error: Some(payload.to_string()),
+                    }];
+                }
+
+                return devices
+                    .into_iter()
+                    .map(|item| {
+                        let site = item
+                            .get("site")
+                            .and_then(Value::as_str)
+                            .unwrap_or("unknown-site");
+                        let device_id = item
+                            .get("device_id")
+                            .and_then(Value::as_str)
+                            .unwrap_or("unknown-device");
+                        let state = item
+                            .get("state")
+                            .and_then(Value::as_str)
+                            .unwrap_or("unknown");
+                        let last_seen_at = item
+                            .get("last_seen_at")
+                            .and_then(Value::as_u64)
+                            .or_else(|| item.get("timestamp").and_then(Value::as_u64));
+                        let ok = match state {
+                            "online" => true,
+                            "offline" => false,
+                            _ => last_seen_at
+                                .map(|ts| {
+                                    luminitor_core::unix_timestamp_secs().saturating_sub(ts) <= 120
+                                })
+                                .unwrap_or(false),
+                        };
+
+                        DeviceStatus {
+                            name: format!("{site}/{device_id}"),
+                            mode: format!("{} via {}", device.mode, device.name),
+                            ok,
+                            summary: format!("{state} via nodered"),
+                            last_snapshot_at: item
+                                .get("last_metrics_at")
+                                .and_then(Value::as_u64)
+                                .or(last_seen_at),
+                            cpu_percent: item.get("cpu_percent").and_then(Value::as_f64),
+                            memory_used_bytes: item
+                                .get("memory_used_bytes")
+                                .and_then(Value::as_i64),
+                            memory_total_bytes: item
+                                .get("memory_total_bytes")
+                                .and_then(Value::as_i64),
+                            disk_available_bytes: item
+                                .get("disk_available_bytes")
+                                .and_then(Value::as_i64),
+                            agent_version: item
+                                .get("agent_version")
+                                .and_then(Value::as_str)
+                                .map(str::to_string),
+                            config_version: item
+                                .get("config_version")
+                                .and_then(Value::as_str)
+                                .map(str::to_string),
+                            raw_error: None,
+                        }
+                    })
+                    .collect();
+            }
+            Err(error) => {
+                return vec![DeviceStatus {
+                    name: device.name.clone(),
+                    mode: device.mode.clone(),
+                    ok: false,
+                    summary: "feed_http parse failed".to_string(),
+                    last_snapshot_at: None,
+                    cpu_percent: None,
+                    memory_used_bytes: None,
+                    memory_total_bytes: None,
+                    disk_available_bytes: None,
+                    agent_version: None,
+                    config_version: None,
+                    raw_error: Some(error.to_string()),
+                }]
+            }
+        },
+        Err(error) => {
+            vec![DeviceStatus {
+                name: device.name.clone(),
+                mode: device.mode.clone(),
+                ok: false,
+                summary: "feed_http failed".to_string(),
+                last_snapshot_at: None,
+                cpu_percent: None,
+                memory_used_bytes: None,
+                memory_total_bytes: None,
+                disk_available_bytes: None,
+                agent_version: None,
+                config_version: None,
+                raw_error: Some(error.to_string()),
+            }]
+        }
+    }
+}
+
 async fn fetch_ssh(device: &DeviceConfig) -> DeviceStatus {
     let plink = PathBuf::from(r"E:\Tools\luminitor\putty\plink.exe");
     let host = device.host.clone().unwrap_or_default();
     let user = device.user.clone().unwrap_or_else(|| "root".to_string());
     let password = device.password.clone().unwrap_or_default();
     let host_key = device.host_key.clone().unwrap_or_default();
-    let command = device.command.clone().unwrap_or_else(|| "uname -a".to_string());
+    let command = device
+        .command
+        .clone()
+        .unwrap_or_else(|| "uname -a".to_string());
 
     let output = Command::new(plink)
         .arg("-ssh")
@@ -368,11 +510,16 @@ async fn fetch_ssh(device: &DeviceConfig) -> DeviceStatus {
                 .as_ref()
                 .and_then(|value| value.get("last_snapshot_at"))
                 .and_then(|value| value.as_u64());
-            let segfault = stdout.contains("Segmentation fault") || stderr.contains("Segmentation fault");
+            let segfault =
+                stdout.contains("Segmentation fault") || stderr.contains("Segmentation fault");
             DeviceStatus {
                 name: device.name.clone(),
                 mode: device.mode.clone(),
-                ok: if segfault { false } else { json_ok.unwrap_or(output.status.success()) },
+                ok: if segfault {
+                    false
+                } else {
+                    json_ok.unwrap_or(output.status.success())
+                },
                 summary: if segfault {
                     "segfault".to_string()
                 } else if let Some(ok) = json_ok {
@@ -387,10 +534,22 @@ async fn fetch_ssh(device: &DeviceConfig) -> DeviceStatus {
                     "ssh_exec failed".to_string()
                 },
                 last_snapshot_at: json_last_snapshot,
-                cpu_percent: None,
-                memory_used_bytes: None,
-                memory_total_bytes: None,
-                disk_available_bytes: None,
+                cpu_percent: stdout_json
+                    .as_ref()
+                    .and_then(|value| value.get("cpu_percent"))
+                    .and_then(Value::as_f64),
+                memory_used_bytes: stdout_json
+                    .as_ref()
+                    .and_then(|value| value.get("memory_used_bytes"))
+                    .and_then(Value::as_i64),
+                memory_total_bytes: stdout_json
+                    .as_ref()
+                    .and_then(|value| value.get("memory_total_bytes"))
+                    .and_then(Value::as_i64),
+                disk_available_bytes: stdout_json
+                    .as_ref()
+                    .and_then(|value| value.get("disk_available_bytes"))
+                    .and_then(Value::as_i64),
                 agent_version: stdout_json
                     .as_ref()
                     .and_then(|value| value.get("agent_version"))
@@ -437,7 +596,11 @@ fn extract_metric_integer(snapshot: Option<&Value>, collector: &str, metric: &st
     extract_metric(snapshot, collector, metric).and_then(Value::as_i64)
 }
 
-fn extract_metric<'a>(snapshot: Option<&'a Value>, collector: &str, metric: &str) -> Option<&'a Value> {
+fn extract_metric<'a>(
+    snapshot: Option<&'a Value>,
+    collector: &str,
+    metric: &str,
+) -> Option<&'a Value> {
     let metrics = snapshot?.get("metrics")?.as_array()?;
     metrics.iter().find_map(|item| {
         let item_collector = item.get("collector")?.as_str()?;

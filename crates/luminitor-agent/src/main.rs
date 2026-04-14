@@ -82,10 +82,11 @@ impl ReloadPlan {
     fn between(current: &AppConfig, next: &AppConfig) -> Self {
         Self {
             restart_http: current.http != next.http,
-            restart_mqtt: cfg!(feature = "mqtt") && (current.mqtt != next.mqtt
-                || current.device.site != next.device.site
-                || current.device.device_id != next.device.device_id
-                || current.config_version != next.config_version),
+            restart_mqtt: cfg!(feature = "mqtt")
+                && (current.mqtt != next.mqtt
+                    || current.device.site != next.device.site
+                    || current.device.device_id != next.device.device_id
+                    || current.config_version != next.config_version),
             restart_plugins: cfg!(feature = "plugins") && current.plugins != next.plugins,
             restart_collector_schedule: current.collector.interval_secs
                 != next.collector.interval_secs,

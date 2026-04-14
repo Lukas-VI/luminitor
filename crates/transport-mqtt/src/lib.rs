@@ -5,10 +5,10 @@ use std::time::Duration;
 
 use anyhow::Result;
 use luminitor_core::{AppConfig, CollectorBatchV1, StatusV1};
-use rustls::crypto::ring;
 use rumqttc::{
     AsyncClient, Event, EventLoop, LastWill, MqttOptions, Outgoing, Packet, QoS, Transport,
 };
+use rustls::crypto::ring;
 use tokio::sync::{mpsc, oneshot, RwLock};
 use tokio::task::JoinHandle;
 use tracing::{debug, error, warn};

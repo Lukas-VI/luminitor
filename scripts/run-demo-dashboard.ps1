@@ -1,3 +1,7 @@
+param(
+    [string]$ConfigPath = "examples/dashboard/devices.toml"
+)
+
 $ErrorActionPreference = "Stop"
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -14,4 +18,4 @@ if ($existing) {
 
 $targetDir = Join-Path $root "target\dashboard-live"
 cargo build -p demo-dashboard --target-dir $targetDir
-& (Join-Path $targetDir "debug\demo-dashboard.exe") "examples/dashboard/devices.toml"
+& (Join-Path $targetDir "debug\demo-dashboard.exe") $ConfigPath

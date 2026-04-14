@@ -1,0 +1,13 @@
+{
+  "name": "luminitor-node-red-runtime",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Local Node-RED runtime for Luminitor demo server",
+  "scripts": {
+    "start": "node ./node_modules/node-red/red.js --settings ./settings.js --userDir ./userdir"
+  },
+  "dependencies": {
+    "node-red": "^4.1.1",
+    "node-red-contrib-luminitor": "file:../../nodered/node-red-contrib-luminitor"
+  }
+}

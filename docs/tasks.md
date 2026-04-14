@@ -44,7 +44,9 @@
 - [x] Add temporary Web dashboard
 - [x] Add richer Ubuntu summary over SSH, not only health JSON
 - [x] Add explicit "blocked / segfault / no agent" states for ARM devices
-- [ ] Add simple auto-refresh timestamp and commit/version badge
+- [x] Add simple auto-refresh timestamp and version badge
+- [x] Add local server demo chain: broker + Node-RED + Hub + local agent
+- [x] Add Node-RED device feed into Hub
 - [ ] Add screenshot/export step for future demos
 
 ## Secondary
@@ -52,15 +54,15 @@
 ### P5. Packaging
 - [x] Windows local bundle
 - [x] Ubuntu x86_64 source/deploy bundle
+- [x] Dist manifest with SHA256 for each artifact
+- [x] Customer-facing release bundle with minimal docs and example configs
 - [ ] H3 Ubuntu armhf bundle
-- [ ] Dist manifest with SHA256 for each artifact
-- [ ] Customer-facing release bundle with minimal docs and example configs
 
 ### P5.1 Production pilot
-- [ ] Server-side public deployment guide
-- [ ] Windows customer pilot guide
-- [ ] Ubuntu x86 customer pilot guide
-- [ ] Public broker / domain / TLS recommendations and validation checklist
+- [x] Server-side public deployment guide
+- [x] Windows customer pilot guide
+- [x] Ubuntu x86 customer pilot guide
+- [x] Public broker / domain / TLS recommendations and validation checklist
 - [ ] One-command package export for customer handoff
 
 ### P6. Documentation hygiene
@@ -75,4 +77,4 @@
 
 - T113 still segfaults even with minimal Rust probe
 - No H3 Ubuntu terminal/session attached yet
-- Dashboard currently shows Ubuntu health via `ssh_exec`, but not full metric summary
+- Hub beta still lacks auth, config push and upgrade workflow

@@ -1,0 +1,17 @@
+{
+  "name": "node-red-contrib-luminitor",
+  "version": "0.1.0",
+  "description": "Local Node-RED nodes for Luminitor device status normalization",
+  "keywords": [
+    "node-red",
+    "luminitor",
+    "mqtt",
+    "monitoring"
+  ],
+  "license": "MIT",
+  "node-red": {
+    "nodes": {
+      "luminitor-summary": "nodes/luminitor-summary.js"
+    }
+  }
+}

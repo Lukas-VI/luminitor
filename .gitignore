@@ -6,3 +6,9 @@
 /.vscode
 Cargo.lock
 *.log
+/tools/node-red-runtime/node_modules/
+/tools/node-red-runtime/userdir/node_modules/
+/tools/node-red-runtime/userdir/.config.nodes.json
+/tools/node-red-runtime/userdir/.config.runtime.json
+/target/server-demo-logs/
+/target/server-demo-luminitor.toml

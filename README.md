@@ -121,6 +121,21 @@ powershell -ExecutionPolicy Bypass -File .\scripts\smoke-local-stack.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
 ```
 
+7. 生成客户试点安装包：
+
+安装包输出目录：
+
+```text
+dist/packages
+```
+
+当前会生成：
+
+- `luminitor-windows-production.zip`
+- `luminitor-ubuntu-x86_64-production.tar.gz`
+- `luminitor-busybox-armv7-diagnostics.tar.gz`
+- `SHA256SUMS.txt`
+
 ## 生产试点推荐拓扑
 
 当前推荐的试点部署方式：
@@ -143,7 +158,27 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
 
 ## 服务器怎么配
 
-当前项目本身不是服务器端控制台，服务器建议至少具备：
+当前项目现在已经有两种“服务端”形态：
+
+1. `最小服务端`
+   - MQTT Broker
+   - Node-RED
+   - 适合当前生产试点
+2. `Hub Beta`
+   - 本项目内置的轻量 Web 后台
+   - 用于统一查看设备、安装包和当前状态
+
+当前最推荐的试点形态是：
+
+`MQTT Broker + Node-RED + Luminitor Hub`
+
+各自职责：
+
+- `Broker`：接收客户机 agent 推送
+- `Node-RED`：消费、归一化、联动告警/数据库
+- `Hub`：设备总览、试点展示、安装包管理、状态可视化
+
+当前项目本身不是完整企业后台，所以服务器建议至少具备：
 
 - MQTT Broker
 - Node-RED 或其他消费端
@@ -163,6 +198,29 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
 - 公网 IP 或域名
 - Broker 用户名 / 密码
 - 如果用 TLS，证书必须是客户端系统信任的有效证书
+
+## 装完之后下一步做什么
+
+如果你已经把 agent 装到 Windows 或 Ubuntu 客户机上，下一步不是“结束”，而是按下面顺序验收：
+
+1. 在客户机本地验证 agent：
+
+- `Windows`
+  - `Invoke-RestMethod http://127.0.0.1:9466/healthz`
+  - `Invoke-RestMethod http://127.0.0.1:9466/v1/snapshot`
+- `Ubuntu`
+  - `curl http://127.0.0.1:9466/healthz`
+  - `curl http://127.0.0.1:9466/v1/snapshot`
+
+2. 在服务器侧验证 Broker 是否收到数据：
+
+- 主题：
+  - `luminitor/{site}/{device_id}/status`
+  - `luminitor/{site}/{device_id}/metrics/{collector}`
+
+3. 在 Node-RED 或 Hub 中验证设备是否出现。
+
+4. 修改一次配置并执行 reload，确认设备不会进入坏状态。
 
 ## 公网 IP / 域名怎么配
 
@@ -233,6 +291,12 @@ Invoke-RestMethod http://127.0.0.1:9466/healthz
 Invoke-RestMethod http://127.0.0.1:9466/v1/snapshot
 ```
 
+验证通过后再看服务器侧：
+
+- Broker 是否收到 `status`
+- Node-RED 是否出现该设备
+- Hub 页面是否出现该设备
+
 5. 如需卸载：
 
 ```powershell
@@ -278,6 +342,89 @@ systemctl status luminitor --no-pager
 curl http://127.0.0.1:9466/healthz
 curl http://127.0.0.1:9466/v1/snapshot
 ```
+
+验证通过后再看服务器侧：
+
+- Broker 是否收到 `status`
+- Node-RED 是否出现该设备
+- Hub 页面是否出现该设备
+
+## 本机服务端 demo 怎么跑
+
+当前仓库已经支持把本机临时当作完整服务端：
+
+- MQTT Broker
+- Node-RED
+- Hub Beta
+- 一个本机 agent
+
+准备 Node-RED：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup-local-nodered-demo.ps1
+```
+
+启动整套 demo：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-server-demo.ps1
+```
+
+启动后可访问：
+
+- Node-RED 编辑器：`http://127.0.0.1:1880`
+- Node-RED 设备接口：`http://127.0.0.1:1880/luminitor/devices`
+- Hub 页面：`http://127.0.0.1:9580`
+- Hub 聚合接口：`http://127.0.0.1:9580/api/dashboard`
+
+详细说明见 [server-demo.md](docs/server-demo.md)。
+
+如果只想做一次限时自测：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-server-demo.ps1 -DurationSeconds 15
+```
+
+## Node-RED 在这里到底做什么
+
+当前本地 Node-RED demo 已经接了一个本地自定义节点包：
+
+- 节点包：`node-red-contrib-luminitor`
+- 节点：`luminitor-summary`
+
+它的作用是：
+
+- 接收 `luminitor/+/+/#` 主题
+- 将 Luminitor 的 MQTT payload 归一化并合并成设备摘要对象
+- 存到 Node-RED 全局上下文
+- 通过 `GET /luminitor/devices` 暴露给外部系统
+
+这意味着 Node-RED 不只是“看一下调试输出”，而是已经能作为一个实用后端示例：
+
+- 用于接客户机信息
+- 用于后续接数据库 / 告警 / HTTP 集成
+
+## 服务端部署最小步骤
+
+如果你要先做最小试点，当前推荐的服务端顺序是：
+
+1. 起 MQTT Broker
+2. 起 Node-RED
+3. 起 Hub
+4. 再让客户机接入
+
+如果只想先在本机验证，就直接跑：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-server-demo.ps1
+```
+
+如果想做真正服务器部署，当前你至少需要：
+
+- 一台 Ubuntu x86_64 服务器
+- 一个 MQTT Broker
+- 一个 Node-RED 实例
+- 可选启用 Hub 页面
 
 ## 客户机怎么接服务器
 
