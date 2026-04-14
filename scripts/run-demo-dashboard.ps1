@@ -1,5 +1,5 @@
 param(
-    [string]$ConfigPath = "examples/dashboard/devices.toml"
+    [string]$ConfigPath = "examples/dashboard/server-demo.toml"
 )
 
 $ErrorActionPreference = "Stop"

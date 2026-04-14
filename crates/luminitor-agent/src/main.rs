@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use anyhow::Result;
+use anyhow::{anyhow, Result};
 use clap::Parser;
 use luminitor_collectors_platform::{platform_metrics, service_hint};
 use luminitor_collectors_system::SystemCollector;
@@ -280,7 +280,9 @@ impl RuntimeServices {
 
         if plan.restart_plugins {
             self.plugins.shutdown().await;
-            self.plugins = next_plugins.expect("plugin supervisor prepared");
+            self.plugins = next_plugins.ok_or_else(|| {
+                anyhow!("plugin supervisor missing during reload despite restart plan")
+            })?;
         }
 
         Ok(())

@@ -44,6 +44,7 @@
   - `66a868e` production pilot docs
   - `ff3b2bd` beta bundles and hub api
   - `5c3e845` local server demo and nodered hub feed
+  - `f2e6817` prebuilt ubuntu bundles and hub downloads
 - Packaging
   - local Zig + `cargo-zigbuild` path now builds `x86_64-unknown-linux-gnu`
   - Ubuntu x86_64 production bundle now contains prebuilt `luminitor-agent` and `demo-plugin`
@@ -51,6 +52,11 @@
 - Hub
   - added direct package download route
   - added single-device JSON route
+- Delivery cleanup
+  - README rewritten to usage-first structure
+  - Node-RED runtime now uses template flows and target runtime dir
+  - stable demo dashboard split from edge diagnostics
+  - added Node-RED alerts flow and Hub alerts API
 - Current blockers
   - T113 still not runnable for agent workload
   - H3 Ubuntu target not attached yet

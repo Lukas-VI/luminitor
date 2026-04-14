@@ -44,12 +44,14 @@ Copy-Item $demoExe (Join-Path $windowsRoot "bin\demo-plugin.exe") -Force
 Copy-Item ".\examples\config\windows-local.toml" (Join-Path $windowsRoot "config\luminitor.toml") -Force
 Copy-Item ".\packaging\windows\install-service.ps1" (Join-Path $windowsRoot "scripts\install-service.ps1") -Force
 Copy-Item ".\packaging\windows\uninstall-service.ps1" (Join-Path $windowsRoot "scripts\uninstall-service.ps1") -Force
+Copy-Item ".\packaging\windows\smoke.ps1" (Join-Path $windowsRoot "scripts\smoke.ps1") -Force
 
 Copy-Item $agentExe (Join-Path $windowsPublicRoot "bin\luminitor-agent.exe") -Force
 Copy-Item $demoExe (Join-Path $windowsPublicRoot "bin\demo-plugin.exe") -Force
 Copy-Item ".\examples\config\windows-production-public.toml" (Join-Path $windowsPublicRoot "config\luminitor.toml") -Force
 Copy-Item ".\packaging\windows\install-service.ps1" (Join-Path $windowsPublicRoot "scripts\install-service.ps1") -Force
 Copy-Item ".\packaging\windows\uninstall-service.ps1" (Join-Path $windowsPublicRoot "scripts\uninstall-service.ps1") -Force
+Copy-Item ".\packaging\windows\smoke.ps1" (Join-Path $windowsPublicRoot "scripts\smoke.ps1") -Force
 Copy-Item ".\docs\production-pilot.md" (Join-Path $windowsPublicRoot "PRODUCTION-PILOT.md") -Force
 
 Copy-Item $linuxAgent (Join-Path $ubuntuRoot "bin\luminitor-agent") -Force
@@ -57,6 +59,8 @@ Copy-Item $linuxPlugin (Join-Path $ubuntuRoot "bin\demo-plugin") -Force
 Copy-Item ".\examples\config\ubuntu.toml" (Join-Path $ubuntuRoot "config\luminitor.toml") -Force
 Copy-Item ".\packaging\linux\install.sh" (Join-Path $ubuntuRoot "scripts\install.sh") -Force
 Copy-Item ".\packaging\linux\rollback.sh" (Join-Path $ubuntuRoot "scripts\rollback.sh") -Force
+Copy-Item ".\packaging\linux\smoke.sh" (Join-Path $ubuntuRoot "scripts\smoke.sh") -Force
+Copy-Item ".\packaging\linux\uninstall.sh" (Join-Path $ubuntuRoot "scripts\uninstall.sh") -Force
 Copy-Item ".\packaging\linux\luminitor.service" (Join-Path $ubuntuRoot "scripts\luminitor.service") -Force
 Copy-Item ".\scripts\remote-health-check.ps1" (Join-Path $ubuntuRoot "scripts\remote-health-check.ps1") -Force
 
@@ -65,6 +69,8 @@ Copy-Item $linuxPlugin (Join-Path $ubuntuPublicRoot "bin\demo-plugin") -Force
 Copy-Item ".\examples\config\ubuntu-x86-production-public.toml" (Join-Path $ubuntuPublicRoot "config\luminitor.toml") -Force
 Copy-Item ".\packaging\linux\install.sh" (Join-Path $ubuntuPublicRoot "scripts\install.sh") -Force
 Copy-Item ".\packaging\linux\rollback.sh" (Join-Path $ubuntuPublicRoot "scripts\rollback.sh") -Force
+Copy-Item ".\packaging\linux\smoke.sh" (Join-Path $ubuntuPublicRoot "scripts\smoke.sh") -Force
+Copy-Item ".\packaging\linux\uninstall.sh" (Join-Path $ubuntuPublicRoot "scripts\uninstall.sh") -Force
 Copy-Item ".\packaging\linux\luminitor.service" (Join-Path $ubuntuPublicRoot "scripts\luminitor.service") -Force
 Copy-Item ".\scripts\remote-health-check.ps1" (Join-Path $ubuntuPublicRoot "scripts\remote-health-check.ps1") -Force
 Copy-Item ".\docs\production-pilot.md" (Join-Path $ubuntuPublicRoot "PRODUCTION-PILOT.md") -Force
@@ -73,7 +79,7 @@ Copy-Item ".\examples\config\busybox.toml" (Join-Path $busyboxRoot "config\lumin
 Copy-Item ".\scripts\deploy-busybox.ps1" (Join-Path $busyboxRoot "scripts\deploy-busybox.ps1") -Force
 Copy-Item ".\scripts\remote-health-check.ps1" (Join-Path $busyboxRoot "scripts\remote-health-check.ps1") -Force
 
-$tracked = git ls-files
+$tracked = git ls-files | Where-Object { Test-Path (Join-Path $root $_) }
 $sourceTarGz = Join-Path $sourceRoot "luminitor-source.tar.gz"
 tar -czf $sourceTarGz $tracked
 Copy-Item $sourceTarGz (Join-Path $ubuntuRoot "luminitor-source.tar.gz") -Force
@@ -85,6 +91,7 @@ bundle=windows-local
 agent=bin/luminitor-agent.exe
 plugin=bin/demo-plugin.exe
 config=config/luminitor.toml
+smoke=scripts/smoke.ps1
 "@ | Set-Content -Path (Join-Path $windowsRoot "manifest.txt") -NoNewline
 
 @"
@@ -93,6 +100,7 @@ agent=bin/luminitor-agent.exe
 plugin=bin/demo-plugin.exe
 config=config/luminitor.toml
 mode=customer-pilot
+smoke=scripts/smoke.ps1
 "@ | Set-Content -Path (Join-Path $windowsPublicRoot "manifest.txt") -NoNewline
 
 @"
@@ -102,6 +110,8 @@ agent=bin/luminitor-agent
 plugin=bin/demo-plugin
 config=config/luminitor.toml
 install=scripts/install.sh
+smoke=scripts/smoke.sh
+uninstall=scripts/uninstall.sh
 "@ | Set-Content -Path (Join-Path $ubuntuRoot "manifest.txt") -NoNewline
 
 @"
@@ -111,6 +121,8 @@ agent=bin/luminitor-agent
 plugin=bin/demo-plugin
 config=config/luminitor.toml
 install=scripts/install.sh
+smoke=scripts/smoke.sh
+uninstall=scripts/uninstall.sh
 "@ | Set-Content -Path (Join-Path $ubuntuPublicRoot "manifest.txt") -NoNewline
 
 @"

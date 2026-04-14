@@ -1,0 +1,31 @@
+<script type="text/javascript">
+  RED.nodes.registerType("luminitor-device-state", {
+    category: "function",
+    color: "#c8dfd1",
+    defaults: {
+      name: { value: "" },
+      offlineThresholdSecs: { value: "120", required: true, validate: RED.validators.number() }
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: "font-awesome/fa-desktop",
+    label: function() {
+      return this.name || "luminitor-device-state";
+    }
+  });
+</script>
+
+<script type="text/html" data-template-name="luminitor-device-state">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-offlineThresholdSecs"><i class="fa fa-clock-o"></i> Offline Seconds</label>
+    <input type="text" id="node-input-offlineThresholdSecs" placeholder="120">
+  </div>
+</script>
+
+<script type="text/html" data-help-name="luminitor-device-state">
+  <p>Merges normalized Luminitor events into device state records and stores them in global context.</p>
+</script>

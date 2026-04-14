@@ -27,6 +27,8 @@ struct DashboardConfig {
     #[serde(default = "default_packages_dir")]
     packages_dir: String,
     #[serde(default)]
+    alerts_feed_url: Option<String>,
+    #[serde(default)]
     device: Vec<DeviceConfig>,
 }
 
@@ -71,6 +73,19 @@ struct PackageInfo {
     download_url: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct AlertInfo {
+    id: String,
+    site: String,
+    device_id: String,
+    severity: String,
+    rule: String,
+    summary: String,
+    value: Option<Value>,
+    threshold: Option<Value>,
+    updated_at: Option<u64>,
+}
+
 #[derive(Debug, Serialize)]
 struct DashboardPayload {
     generated_at: u64,
@@ -78,7 +93,9 @@ struct DashboardPayload {
     device_count: usize,
     online_count: usize,
     issue_count: usize,
+    alert_count: usize,
     packages: Vec<PackageInfo>,
+    alerts: Vec<AlertInfo>,
     devices: Vec<DeviceStatus>,
 }
 
@@ -109,6 +126,7 @@ async fn main() -> Result<()> {
         .route("/", get(index))
         .route("/api/devices", get(devices))
         .route("/api/device", get(device))
+        .route("/api/alerts", get(alerts))
         .route("/api/dashboard", get(dashboard))
         .route("/packages/{*path}", get(package_download))
         .with_state(state);
@@ -149,10 +167,15 @@ async fn index() -> Html<&'static str> {
     .stat { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; box-shadow:0 10px 28px rgba(23,33,38,.08); }
     .stat strong { display:block; font-size:28px; margin-top:8px; }
     .layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:18px; align-items:start; }
-    .packages { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); position:sticky; top:20px; }
+    .sidebar { display:grid; gap:18px; position:sticky; top:20px; }
+    .packages, .alerts { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
     .packages ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
     .packages a { color:var(--accent); text-decoration:none; font-weight:600; }
     .packages a:hover { text-decoration:underline; }
+    .alerts ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+    .alert { padding:10px 12px; border-radius:14px; background:#fff4e6; border:1px solid var(--line); }
+    .alert strong { display:block; margin-bottom:4px; }
+    .alert small { color:var(--muted); }
     .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
     .head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
@@ -167,7 +190,7 @@ async fn index() -> Html<&'static str> {
     details { margin-top:12px; }
     summary { cursor:pointer; color:var(--accent); font-weight:600; }
     pre { margin-top:10px; padding:12px; border-radius:12px; background:#f6efe4; overflow:auto; font-size:12px; white-space:pre-wrap; }
-    @media (max-width: 1040px) { .layout { grid-template-columns:1fr; } .packages { position:static; } }
+    @media (max-width: 1040px) { .layout { grid-template-columns:1fr; } .sidebar { position:static; } }
   </style>
 </head>
 <body>
@@ -177,9 +200,15 @@ async fn index() -> Html<&'static str> {
     <section class="stats" id="stats"></section>
     <section class="layout">
       <div id="grid" class="grid"></div>
-      <aside class="packages">
-        <h2>Installer Artifacts</h2>
-        <div id="packages">loading...</div>
+      <aside class="sidebar">
+        <section class="alerts">
+          <h2>Active Alerts</h2>
+          <div id="alerts">loading...</div>
+        </section>
+        <section class="packages">
+          <h2>Installer Artifacts</h2>
+          <div id="packages">loading...</div>
+        </section>
       </aside>
     </section>
   </main>
@@ -213,12 +242,17 @@ async fn index() -> Html<&'static str> {
         <section class="stat"><span>Devices</span><strong>${payload.device_count}</strong></section>
         <section class="stat"><span>Online</span><strong>${payload.online_count}</strong></section>
         <section class="stat"><span>Issues</span><strong>${payload.issue_count}</strong></section>
+        <section class="stat"><span>Alerts</span><strong>${payload.alert_count}</strong></section>
         <section class="stat"><span>Updated</span><strong>${formatTs(payload.generated_at)}</strong></section>
       `;
       const packages = document.getElementById('packages');
       packages.innerHTML = payload.packages.length
         ? `<ul>${payload.packages.map(pkg => `<li><a href="${pkg.download_url}">${pkg.name}</a><br/><small>${formatBytes(pkg.size_bytes)}</small></li>`).join('')}</ul>`
         : 'no packages';
+      const alerts = document.getElementById('alerts');
+      alerts.innerHTML = payload.alerts.length
+        ? `<ul>${payload.alerts.map(alert => `<li class="alert"><strong>${alert.summary}</strong><small>${alert.severity} · ${alert.rule} · ${formatTs(alert.updated_at)}</small></li>`).join('')}</ul>`
+        : 'no active alerts';
       const grid = document.getElementById('grid');
       grid.innerHTML = items.map(item => `
         <section class="card">
@@ -268,8 +302,13 @@ async fn device(
         .ok_or(StatusCode::NOT_FOUND)
 }
 
+async fn alerts(State(state): State<AppState>) -> Json<Vec<AlertInfo>> {
+    Json(load_alerts(&state).await)
+}
+
 async fn dashboard(State(state): State<AppState>) -> Json<DashboardPayload> {
     let devices = load_devices(&state).await;
+    let alerts = load_alerts(&state).await;
     let online_count = devices.iter().filter(|item| item.ok).count();
     let issue_count = devices.len().saturating_sub(online_count);
     Json(DashboardPayload {
@@ -278,7 +317,9 @@ async fn dashboard(State(state): State<AppState>) -> Json<DashboardPayload> {
         device_count: devices.len(),
         online_count,
         issue_count,
+        alert_count: alerts.len(),
         packages: load_packages(&state.config.packages_dir),
+        alerts,
         devices,
     })
 }
@@ -309,6 +350,43 @@ async fn load_devices(state: &AppState) -> Vec<DeviceStatus> {
     }
     statuses.sort_by(|a, b| a.name.cmp(&b.name));
     statuses
+}
+
+async fn load_alerts(state: &AppState) -> Vec<AlertInfo> {
+    let Some(url) = state.config.alerts_feed_url.clone() else {
+        return Vec::new();
+    };
+
+    let response = state.client.get(url).send().await;
+    let Ok(response) = response else {
+        return Vec::new();
+    };
+    let Ok(payload) = response.json::<Value>().await else {
+        return Vec::new();
+    };
+    let mut alerts = payload
+        .get("alerts")
+        .and_then(Value::as_array)
+        .cloned()
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| serde_json::from_value::<AlertInfo>(item).ok())
+        .collect::<Vec<_>>();
+    alerts.sort_by(|a, b| {
+        let severity_rank = |value: &str| match value {
+            "critical" => 0,
+            "warning" => 1,
+            _ => 9,
+        };
+        severity_rank(&a.severity)
+            .cmp(&severity_rank(&b.severity))
+            .then_with(|| {
+                b.updated_at
+                    .unwrap_or_default()
+                    .cmp(&a.updated_at.unwrap_or_default())
+            })
+    });
+    alerts
 }
 
 fn load_packages(path: &str) -> Vec<PackageInfo> {

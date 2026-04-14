@@ -1,0 +1,51 @@
+<script type="text/javascript">
+  RED.nodes.registerType("luminitor-alerts", {
+    category: "function",
+    color: "#f4d8b6",
+    defaults: {
+      name: { value: "" },
+      offlineThresholdSecs: { value: "120", required: true, validate: RED.validators.number() },
+      cpuWarnPercent: { value: "85", required: true, validate: RED.validators.number() },
+      memoryWarnPercent: { value: "90", required: true, validate: RED.validators.number() },
+      diskMinBytes: { value: "2147483648", required: true, validate: RED.validators.number() },
+      recomputeIntervalSecs: { value: "15", required: true, validate: RED.validators.number() }
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: "font-awesome/fa-bell",
+    label: function() {
+      return this.name || "luminitor-alerts";
+    }
+  });
+</script>
+
+<script type="text/html" data-template-name="luminitor-alerts">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-offlineThresholdSecs"><i class="fa fa-clock-o"></i> Offline Seconds</label>
+    <input type="text" id="node-input-offlineThresholdSecs" placeholder="120">
+  </div>
+  <div class="form-row">
+    <label for="node-input-cpuWarnPercent"><i class="fa fa-tachometer"></i> CPU Warn %</label>
+    <input type="text" id="node-input-cpuWarnPercent" placeholder="85">
+  </div>
+  <div class="form-row">
+    <label for="node-input-memoryWarnPercent"><i class="fa fa-database"></i> Memory Warn %</label>
+    <input type="text" id="node-input-memoryWarnPercent" placeholder="90">
+  </div>
+  <div class="form-row">
+    <label for="node-input-diskMinBytes"><i class="fa fa-hdd-o"></i> Disk Min Bytes</label>
+    <input type="text" id="node-input-diskMinBytes" placeholder="2147483648">
+  </div>
+  <div class="form-row">
+    <label for="node-input-recomputeIntervalSecs"><i class="fa fa-refresh"></i> Recompute Seconds</label>
+    <input type="text" id="node-input-recomputeIntervalSecs" placeholder="15">
+  </div>
+</script>
+
+<script type="text/html" data-help-name="luminitor-alerts">
+  <p>Computes active Luminitor device alerts and stores them in global context for HTTP feeds and dashboards.</p>
+</script>

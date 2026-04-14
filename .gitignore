@@ -7,8 +7,8 @@
 Cargo.lock
 *.log
 /tools/node-red-runtime/node_modules/
-/tools/node-red-runtime/userdir/node_modules/
-/tools/node-red-runtime/userdir/.config.nodes.json
-/tools/node-red-runtime/userdir/.config.runtime.json
+/tools/node-red-runtime/userdir/
 /target/server-demo-logs/
 /target/server-demo-luminitor.toml
+/target/node-red-runtime/
+/tools/node-red-runtime/*.backup

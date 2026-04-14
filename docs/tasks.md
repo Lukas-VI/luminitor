@@ -47,6 +47,8 @@
 - [x] Add simple auto-refresh timestamp and version badge
 - [x] Add local server demo chain: broker + Node-RED + Hub + local agent
 - [x] Add Node-RED device feed into Hub
+- [x] Split stable server demo from edge diagnostics dashboard config
+- [x] Add Node-RED alerts feed into Hub
 - [ ] Add screenshot/export step for future demos
 
 ## Secondary
@@ -57,6 +59,7 @@
 - [x] Dist manifest with SHA256 for each artifact
 - [x] Customer-facing release bundle with minimal docs and example configs
 - [x] One-command customer handoff export
+- [x] Bundle smoke/uninstall scripts for Windows and Ubuntu
 - [ ] H3 Ubuntu armhf bundle
 
 ### P5.1 Production pilot
@@ -71,6 +74,8 @@
 - [x] `session-summary.md`
 - [x] `cross-compile-armv7.md`
 - [x] `production-pilot.md`
+- [x] `edge-diagnostics.md`
+- [x] README rewritten as usage-first document
 - [ ] H3 Ubuntu runtime/deploy note
 - [ ] Short "how to demo" note
 
@@ -80,3 +85,4 @@
 - No H3 Ubuntu terminal/session attached yet
 - Hub beta still lacks auth, config push and upgrade workflow
 - Customer bundles still lack full TUI configurator
+- Local demo chain still needs one more stabilization pass around Node-RED startup/query timing

@@ -1,0 +1,22 @@
+bind = "127.0.0.1:9580"
+packages_dir = "dist/packages"
+alerts_feed_url = "http://127.0.0.1:1880/luminitor/alerts"
+
+[[device]]
+name = "windows-local"
+mode = "direct_http"
+base_url = "http://127.0.0.1:9466"
+
+[[device]]
+name = "nodered-local"
+mode = "feed_http"
+base_url = "http://127.0.0.1:1880/luminitor/devices"
+
+[[device]]
+name = "t113-probe"
+mode = "ssh_exec"
+host = "192.168.137.247"
+user = "root"
+password = "1"
+host_key = "SHA256:jVA5AGulTslGINTR6OIVEV+O/XkElU81X6oy4zHFgmU"
+command = "cd /opt/luminitor && ./arm-probe 2>&1 || true"

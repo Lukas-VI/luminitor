@@ -141,3 +141,31 @@
 - 已增加 `scripts/export-customer-handoff.ps1`
   - 输出 `dist/customer-handoff`
   - 统一收口 packages / docs / configs / demo scripts
+
+## 2026-04-15 交付整治进展
+
+- README 已重写为：
+  - 项目介绍
+  - 技术与结构
+  - 安装与使用
+  - Node-RED / Hub 示例
+- Node-RED 运行目录已从仓库内 `userdir` 切换到 `target/node-red-runtime/userdir`
+- 仓库保留可复现模板：
+  - `tools/node-red-runtime/template/flows.base.json`
+  - `tools/node-red-runtime/template/package.json`
+- 默认 Hub 演示面已稳定收敛为：
+  - `windows-local`
+  - `nodered-local`
+- 边缘诊断面分离到：
+  - `examples/dashboard/edge-diagnostics.toml`
+- Node-RED 告警链已加入：
+  - `luminitor-device-state`
+  - `luminitor-alerts`
+  - `GET /luminitor/alerts`
+- Hub 已加入：
+  - `GET /api/alerts`
+  - 侧边告警面板
+- Windows / Ubuntu 交付包已补：
+  - smoke 脚本
+  - uninstall 脚本
+  - 更一致的交付入口

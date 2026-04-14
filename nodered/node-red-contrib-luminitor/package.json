@@ -11,7 +11,9 @@
   "license": "MIT",
   "node-red": {
     "nodes": {
-      "luminitor-summary": "nodes/luminitor-summary.js"
+      "luminitor-summary": "nodes/luminitor-summary.js",
+      "luminitor-device-state": "nodes/luminitor-device-state.js",
+      "luminitor-alerts": "nodes/luminitor-alerts.js"
     }
   }
 }

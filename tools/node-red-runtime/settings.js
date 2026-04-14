@@ -2,8 +2,8 @@ const path = require("path");
 
 module.exports = {
   uiPort: 1880,
-  userDir: path.join(__dirname, "userdir"),
-  flowFile: "flows.json",
+  userDir: process.env.LUMINITOR_NODERED_USERDIR || path.join(__dirname, "userdir"),
+  flowFile: process.env.LUMINITOR_NODERED_FLOWFILE || "flows.json",
   credentialSecret: "luminitor-local-demo",
   editorTheme: {
     projects: {
