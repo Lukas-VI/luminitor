@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/opt/luminitor/current
-ExecStart=/opt/luminitor/current/luminitor-agent --config /opt/luminitor/current/luminitor.toml
+ExecStart=/opt/luminitor/current/luminitor-agent --config /opt/luminitor/shared/luminitor.toml
 Restart=always
 RestartSec=5
 User=luminitor

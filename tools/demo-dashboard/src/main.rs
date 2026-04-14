@@ -4,8 +4,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
-use axum::extract::State;
-use axum::response::Html;
+use axum::extract::{Path, Query, State};
+use axum::http::header::{CONTENT_DISPOSITION, CONTENT_TYPE};
+use axum::http::{HeaderValue, StatusCode};
+use axum::response::{Html, IntoResponse, Response};
 use axum::routing::get;
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
@@ -66,6 +68,7 @@ struct DeviceStatus {
 struct PackageInfo {
     name: String,
     size_bytes: u64,
+    download_url: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -77,6 +80,11 @@ struct DashboardPayload {
     issue_count: usize,
     packages: Vec<PackageInfo>,
     devices: Vec<DeviceStatus>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DeviceQuery {
+    name: String,
 }
 
 #[tokio::main]
@@ -100,7 +108,9 @@ async fn main() -> Result<()> {
     let app = Router::new()
         .route("/", get(index))
         .route("/api/devices", get(devices))
+        .route("/api/device", get(device))
         .route("/api/dashboard", get(dashboard))
+        .route("/packages/{*path}", get(package_download))
         .with_state(state);
 
     let listener = tokio::net::TcpListener::bind(&config.bind).await?;
@@ -125,39 +135,74 @@ async fn index() -> Html<&'static str> {
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Luminitor Hub Beta</title>
   <style>
-    :root { color-scheme: light; --bg:#f3f0e8; --card:#fffaf2; --ink:#182022; --muted:#6b706e; --line:#d5c9b6; --good:#1f7a45; --bad:#9a3412; --accent:#0f766e; --warn:#9a6b12; }
-    body { margin:0; font-family: "Segoe UI", "Noto Sans SC", sans-serif; background:linear-gradient(135deg,#f3f0e8,#e7edf2); color:var(--ink); }
-    main { max-width:1280px; margin:0 auto; padding:32px 20px 56px; }
-    h1 { margin:0 0 8px; font-size:32px; }
-    p { margin:0 0 24px; color:var(--muted); }
-    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:14px; margin-bottom:18px; }
-    .stat { background:#fdf7ed; border:1px solid var(--line); border-radius:16px; padding:16px; }
+    :root { color-scheme: light; --bg:#efe8da; --panel:#fff8ef; --card:#fffdf8; --ink:#172126; --muted:#687276; --line:#d8c7b0; --good:#166534; --bad:#991b1b; --accent:#155e75; --warn:#9a6700; --soft:#f5ead9; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family: "Segoe UI", "Noto Sans SC", sans-serif; background:
+      radial-gradient(circle at top left, rgba(255,255,255,.55), transparent 26%),
+      linear-gradient(135deg,#efe8da,#dfe8ec 55%,#e8efe4);
+      color:var(--ink); }
+    main { max-width:1400px; margin:0 auto; padding:32px 20px 56px; }
+    h1 { margin:0 0 6px; font-size:36px; letter-spacing:.02em; }
+    h2 { margin:0 0 12px; font-size:20px; }
+    p { margin:0 0 22px; color:var(--muted); max-width:900px; }
+    .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:14px; margin-bottom:18px; }
+    .stat { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:16px; box-shadow:0 10px 28px rgba(23,33,38,.08); }
     .stat strong { display:block; font-size:28px; margin-top:8px; }
-    .packages { background:#fffaf2; border:1px solid var(--line); border-radius:18px; padding:18px; margin-bottom:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
-    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:18px; }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 340px; gap:18px; align-items:start; }
+    .packages { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); position:sticky; top:20px; }
+    .packages ul { list-style:none; margin:0; padding:0; display:grid; gap:10px; }
+    .packages a { color:var(--accent); text-decoration:none; font-weight:600; }
+    .packages a:hover { text-decoration:underline; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:18px; }
     .card { background:var(--card); border:1px solid var(--line); border-radius:18px; padding:18px; box-shadow:0 12px 32px rgba(24,32,34,.08); }
     .head { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; }
     .badge { padding:4px 10px; border-radius:999px; font-size:12px; font-weight:700; }
     .ok { background:#dcfce7; color:var(--good); }
     .bad { background:#fee2e2; color:var(--bad); }
     .warn { background:#fef3c7; color:var(--warn); }
-    .kv { display:grid; grid-template-columns:1fr auto; gap:8px 12px; font-size:14px; }
+    .kv { display:grid; grid-template-columns:1fr auto; gap:8px 12px; font-size:14px; margin-bottom:12px; }
     .kv span:nth-child(odd) { color:var(--muted); }
-    pre { margin-top:14px; padding:12px; border-radius:12px; background:#f6efe4; overflow:auto; font-size:12px; }
+    .actions { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+    .button { display:inline-flex; align-items:center; justify-content:center; padding:8px 12px; border-radius:999px; background:var(--soft); color:var(--accent); text-decoration:none; font-weight:600; font-size:13px; border:1px solid var(--line); }
+    details { margin-top:12px; }
+    summary { cursor:pointer; color:var(--accent); font-weight:600; }
+    pre { margin-top:10px; padding:12px; border-radius:12px; background:#f6efe4; overflow:auto; font-size:12px; white-space:pre-wrap; }
+    @media (max-width: 1040px) { .layout { grid-template-columns:1fr; } .packages { position:static; } }
   </style>
 </head>
 <body>
   <main>
     <h1>Luminitor Hub Beta</h1>
-    <p>首个 beta 期的统一设备视图。页面每 5 秒刷新，聚合 agent、Node-RED 与边缘诊断结果。</p>
+    <p>统一设备视图、交付包索引和边缘诊断面板。页面每 5 秒刷新，聚合 agent、Node-RED 与边缘探针状态，适合生产试点和客户演示。</p>
     <section class="stats" id="stats"></section>
-    <section class="packages">
-      <h2>Installer Artifacts</h2>
-      <div id="packages">loading...</div>
+    <section class="layout">
+      <div id="grid" class="grid"></div>
+      <aside class="packages">
+        <h2>Installer Artifacts</h2>
+        <div id="packages">loading...</div>
+      </aside>
     </section>
-    <div id="grid" class="grid"></div>
   </main>
   <script>
+    function formatBytes(value) {
+      if (value == null || Number.isNaN(value)) return '-';
+      const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+      let size = Number(value);
+      let unit = 0;
+      while (size >= 1024 && unit < units.length - 1) {
+        size /= 1024;
+        unit += 1;
+      }
+      return `${size.toFixed(size >= 10 || unit === 0 ? 0 : 1)} ${units[unit]}`;
+    }
+    function formatTs(value) {
+      if (!value) return '-';
+      return new Date(value * 1000).toLocaleString();
+    }
+    function formatPercent(value) {
+      if (value == null || Number.isNaN(value)) return '-';
+      return `${Number(value).toFixed(1)}%`;
+    }
     async function refresh() {
       const res = await fetch('/api/dashboard');
       const payload = await res.json();
@@ -168,10 +213,12 @@ async fn index() -> Html<&'static str> {
         <section class="stat"><span>Devices</span><strong>${payload.device_count}</strong></section>
         <section class="stat"><span>Online</span><strong>${payload.online_count}</strong></section>
         <section class="stat"><span>Issues</span><strong>${payload.issue_count}</strong></section>
-        <section class="stat"><span>Updated</span><strong>${payload.generated_at}</strong></section>
+        <section class="stat"><span>Updated</span><strong>${formatTs(payload.generated_at)}</strong></section>
       `;
       const packages = document.getElementById('packages');
-      packages.innerHTML = payload.packages.map(pkg => `<div>${pkg.name} (${pkg.size_bytes} bytes)</div>`).join('') || 'no packages';
+      packages.innerHTML = payload.packages.length
+        ? `<ul>${payload.packages.map(pkg => `<li><a href="${pkg.download_url}">${pkg.name}</a><br/><small>${formatBytes(pkg.size_bytes)}</small></li>`).join('')}</ul>`
+        : 'no packages';
       const grid = document.getElementById('grid');
       grid.innerHTML = items.map(item => `
         <section class="card">
@@ -184,14 +231,17 @@ async fn index() -> Html<&'static str> {
           </div>
           <div class="kv">
             <span>Summary</span><span>${item.summary ?? '-'}</span>
-            <span>Snapshot</span><span>${item.last_snapshot_at ?? '-'}</span>
-            <span>CPU</span><span>${item.cpu_percent ?? '-'}</span>
-            <span>Memory</span><span>${item.memory_used_bytes ?? '-'} / ${item.memory_total_bytes ?? '-'}</span>
-            <span>Disk Free</span><span>${item.disk_available_bytes ?? '-'}</span>
+            <span>Snapshot</span><span>${formatTs(item.last_snapshot_at)}</span>
+            <span>CPU</span><span>${formatPercent(item.cpu_percent)}</span>
+            <span>Memory</span><span>${formatBytes(item.memory_used_bytes)} / ${formatBytes(item.memory_total_bytes)}</span>
+            <span>Disk Free</span><span>${formatBytes(item.disk_available_bytes)}</span>
             <span>Agent</span><span>${item.agent_version ?? '-'}</span>
             <span>Config</span><span>${item.config_version ?? '-'}</span>
           </div>
-          ${item.raw_error ? `<pre>${item.raw_error}</pre>` : ''}
+          <div class="actions">
+            <a class="button" href="/api/device?name=${encodeURIComponent(item.name)}" target="_blank" rel="noreferrer">JSON</a>
+          </div>
+          ${item.raw_error ? `<details><summary>Raw error</summary><pre>${item.raw_error}</pre></details>` : ''}
         </section>`).join('');
     }
     refresh();
@@ -204,6 +254,18 @@ async fn index() -> Html<&'static str> {
 
 async fn devices(State(state): State<AppState>) -> Json<Vec<DeviceStatus>> {
     Json(load_devices(&state).await)
+}
+
+async fn device(
+    Query(query): Query<DeviceQuery>,
+    State(state): State<AppState>,
+) -> Result<Json<DeviceStatus>, StatusCode> {
+    load_devices(&state)
+        .await
+        .into_iter()
+        .find(|item| item.name == query.name)
+        .map(Json)
+        .ok_or(StatusCode::NOT_FOUND)
 }
 
 async fn dashboard(State(state): State<AppState>) -> Json<DashboardPayload> {
@@ -258,6 +320,7 @@ fn load_packages(path: &str) -> Vec<PackageInfo> {
                     packages.push(PackageInfo {
                         name: entry.file_name().to_string_lossy().to_string(),
                         size_bytes: metadata.len(),
+                        download_url: format!("/packages/{}", entry.file_name().to_string_lossy()),
                     });
                 }
             }
@@ -265,6 +328,31 @@ fn load_packages(path: &str) -> Vec<PackageInfo> {
         packages.sort_by(|a, b| a.name.cmp(&b.name));
     }
     packages
+}
+
+async fn package_download(Path(path): Path<String>, State(state): State<AppState>) -> Response {
+    let sanitized = path.replace('\\', "/");
+    if sanitized.contains("..") || sanitized.is_empty() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+
+    let full_path = PathBuf::from(&state.config.packages_dir).join(&sanitized);
+    match tokio::fs::read(&full_path).await {
+        Ok(content) => {
+            let mut response = (StatusCode::OK, content).into_response();
+            response.headers_mut().insert(
+                CONTENT_TYPE,
+                HeaderValue::from_static("application/octet-stream"),
+            );
+            if let Ok(value) =
+                HeaderValue::from_str(&format!("attachment; filename=\"{}\"", sanitized))
+            {
+                response.headers_mut().insert(CONTENT_DISPOSITION, value);
+            }
+            response
+        }
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn fetch_http(client: &reqwest::Client, device: &DeviceConfig) -> DeviceStatus {

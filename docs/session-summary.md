@@ -43,10 +43,17 @@
 - Recent commits
   - `66a868e` production pilot docs
   - `ff3b2bd` beta bundles and hub api
+  - `5c3e845` local server demo and nodered hub feed
+- Packaging
+  - local Zig + `cargo-zigbuild` path now builds `x86_64-unknown-linux-gnu`
+  - Ubuntu x86_64 production bundle now contains prebuilt `luminitor-agent` and `demo-plugin`
+  - added `dist/customer-handoff` export path
+- Hub
+  - added direct package download route
+  - added single-device JSON route
 - Current blockers
   - T113 still not runnable for agent workload
   - H3 Ubuntu target not attached yet
 - Next actions
   - keep hardening Hub beta into real control plane
-  - add one-command customer handoff bundle path
   - continue T113 ABI diagnostics and H3 onboarding

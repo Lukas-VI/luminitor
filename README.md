@@ -136,6 +136,25 @@ dist/packages
 - `luminitor-busybox-armv7-diagnostics.tar.gz`
 - `SHA256SUMS.txt`
 
+8. 生成客户交付目录：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\export-customer-handoff.ps1
+```
+
+输出目录：
+
+```text
+dist/customer-handoff
+```
+
+其中会包含：
+
+- `packages/`：可直接分发的安装包与校验和
+- `docs/`：试点部署与演示说明
+- `config/`：Windows / Ubuntu x86_64 起始配置
+- `scripts/`：本地服务端演示脚本
+
 ## 生产试点推荐拓扑
 
 当前推荐的试点部署方式：
@@ -222,6 +241,12 @@ dist/packages
 
 4. 修改一次配置并执行 reload，确认设备不会进入坏状态。
 
+5. 对外发包时，优先直接交付：
+
+- `dist/customer-handoff/packages/luminitor-windows-production.zip`
+- `dist/customer-handoff/packages/luminitor-ubuntu-x86_64-production.tar.gz`
+- `dist/customer-handoff/packages/SHA256SUMS.txt`
+
 ## 公网 IP / 域名怎么配
 
 当前客户端配置只需要知道 Broker 地址，不需要知道 Node-RED 地址。
@@ -270,18 +295,14 @@ password = "replace_me"
 
 推荐部署步骤：
 
-1. 构建 release：
+1. 解压 `luminitor-windows-production.zip`
+
+2. 把 `config\luminitor.toml` 改成你的服务器地址、用户名、密码。
+
+3. 从解压目录执行安装服务：
 
 ```powershell
-cargo build --release --workspace
-```
-
-2. 把配置模板改成你的服务器地址、用户名、密码。
-
-3. 安装服务：
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\packaging\windows\install-service.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\install-service.ps1 -BundleRoot .
 ```
 
 4. 验证：
@@ -317,14 +338,15 @@ powershell -ExecutionPolicy Bypass -File .\packaging\windows\uninstall-service.p
 
 推荐部署方式有两种：
 
-1. 在目标机本地构建并安装：
+1. 使用预编译 bundle 安装：
 
 ```bash
-cargo build --release --workspace
-sudo sh packaging/linux/install.sh
+tar -xzf luminitor-ubuntu-x86_64-production.tar.gz
+cd luminitor-ubuntu-x86_64-production
+sudo sh scripts/install.sh
 ```
 
-2. 从开发机远端部署：
+2. 如果你仍然需要源码远端部署或已有现成 Ubuntu 构建机，才使用：
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\deploy-ubuntu.ps1 `
@@ -341,6 +363,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\deploy-ubuntu.ps1 `
 systemctl status luminitor --no-pager
 curl http://127.0.0.1:9466/healthz
 curl http://127.0.0.1:9466/v1/snapshot
+```
+
+如需回滚到上一版：
+
+```bash
+sudo sh scripts/rollback.sh
 ```
 
 验证通过后再看服务器侧：
@@ -376,6 +404,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-server-d
 - Node-RED 设备接口：`http://127.0.0.1:1880/luminitor/devices`
 - Hub 页面：`http://127.0.0.1:9580`
 - Hub 聚合接口：`http://127.0.0.1:9580/api/dashboard`
+- Hub 单设备接口：`http://127.0.0.1:9580/api/device?name=<device-name>`
+- Hub 安装包下载：`http://127.0.0.1:9580/packages/<artifact-name>`
 
 详细说明见 [server-demo.md](docs/server-demo.md)。
 
@@ -553,7 +583,10 @@ luminitor/+/+/metrics/+
 
 ## 部署与远端脚本
 
-- [build-release-bundles.ps1](scripts/build-release-bundles.ps1)：生成 Windows 本机替代包、Ubuntu source bundle、BusyBox 部署模板
+- [build-release-bundles.ps1](scripts/build-release-bundles.ps1)：生成 Windows 与 Ubuntu x86_64 预编译客户包，以及 BusyBox 诊断包
+- [build-linux-release-local.ps1](scripts/build-linux-release-local.ps1)：通过本机 `zig + cargo-zigbuild` 生成 Ubuntu x86_64 Linux release
+- [setup-zig-toolchain.ps1](scripts/setup-zig-toolchain.ps1)：把 Zig 和 `cargo-zigbuild` 安装到 `E:\Tools\luminitor`
+- [export-customer-handoff.ps1](scripts/export-customer-handoff.ps1)：导出面向客户的交付目录
 - [deploy-ubuntu.ps1](scripts/deploy-ubuntu.ps1)：上传源码包并在 Ubuntu 远端构建、注册 systemd
 - [deploy-busybox.ps1](scripts/deploy-busybox.ps1)：上传最小二进制和配置到 BusyBox 设备
 - [remote-health-check.ps1](scripts/remote-health-check.ps1)：远端进程、`/healthz`、`/v1/snapshot` 检查
@@ -573,6 +606,7 @@ luminitor/+/+/metrics/+
   - 已完成真实远端部署
   - 已通过 `/healthz` 和 `/v1/snapshot`
   - 已通过 systemd 常驻验证
+  - 开发机已额外打通 Ubuntu x86_64 预编译 release 产物生成
 - T113 BusyBox `192.168.137.247`
   - 已完成 SSH 接入与平台探测
   - 已确认是 `armv7l`
@@ -587,6 +621,10 @@ luminitor/+/+/metrics/+
   - 本机 Windows 替代节点
   - Ubuntu VM
   - T113 probe 状态
+- 当前页面能力：
+  - 安装包列表与直接下载
+  - 单设备 JSON 查询
+  - Node-RED 聚合设备源接入
 - 当前展示效果：
   - Windows 本机可显示 CPU / 内存 / 磁盘摘要
   - Ubuntu 可通过 `ssh_exec` 显示在线与最近 snapshot 时间

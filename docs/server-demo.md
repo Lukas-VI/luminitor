@@ -44,6 +44,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\run-local-server-d
   - `http://127.0.0.1:9580`
 - Hub 聚合接口：
   - `http://127.0.0.1:9580/api/dashboard`
+- Hub 单设备接口：
+  - `http://127.0.0.1:9580/api/device?name=factory-a%2Fedge-node-01`
+- Hub 安装包下载：
+  - `http://127.0.0.1:9580/packages/luminitor-ubuntu-x86_64-production.tar.gz`
 
 当前 `run-local-server-demo.ps1` 默认不会主动退出，会持续保持：
 
@@ -86,6 +90,7 @@ Node-RED 现在不是空跑，它已经加载了本地节点包：
   - `packages`
   - `devices`
   - `online_count`
+- `Hub /packages/<artifact>` 可直接下载当前 bundle
 - 当前默认会看到：
   - `factory-a/edge-node-01` 在线
   - `t113-probe` 以错误态显示当前阻塞信息

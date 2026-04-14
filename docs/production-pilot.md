@@ -178,6 +178,44 @@ dist/packages
 - `luminitor-ubuntu-x86_64-production.tar.gz`
 - `luminitor-busybox-armv7-diagnostics.tar.gz`
 - `SHA256SUMS.txt`
+- `dist/customer-handoff/`
+
+其中：
+
+- `windows-production.zip` 适合作为客户 Windows 试点包
+- `ubuntu-x86_64-production.tar.gz` 当前已经是预编译 Linux x86_64 交付包
+- `busybox-armv7-diagnostics.tar.gz` 当前仍用于边缘诊断，不属于正式客户包
+
+## Ubuntu x86_64 客户机
+
+当前项目提供两种路径：
+
+1. 预编译 bundle 直接安装
+2. 源码远端构建部署
+
+当前推荐优先使用第 1 种。
+
+### 预编译 bundle 安装
+
+开发机执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\build-release-bundles.ps1
+```
+
+把 `dist/packages/luminitor-ubuntu-x86_64-production.tar.gz` 分发到目标机，然后执行：
+
+```bash
+tar -xzf luminitor-ubuntu-x86_64-production.tar.gz
+cd luminitor-ubuntu-x86_64-production
+sudo sh scripts/install.sh
+```
+
+如需回滚：
+
+```bash
+sudo sh scripts/rollback.sh
+```
 
 ## Windows 客户机建议目录
 

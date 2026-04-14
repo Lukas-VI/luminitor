@@ -16,9 +16,12 @@ Remove-Item $outputRoot -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force -Path $sourceRoot, $windowsRoot, $windowsPublicRoot, $ubuntuRoot, $ubuntuPublicRoot, $busyboxRoot | Out-Null
 
 cargo build --release --workspace | Out-Host
+powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build-linux-release-local.ps1")
 
 $agentExe = Join-Path $root "target\release\luminitor-agent.exe"
 $demoExe = Join-Path $root "target\release\demo-plugin.exe"
+$linuxAgent = Join-Path $root "target\zigbuild\x86_64-unknown-linux-gnu\release\luminitor-agent"
+$linuxPlugin = Join-Path $root "target\zigbuild\x86_64-unknown-linux-gnu\release\demo-plugin"
 
 New-Item -ItemType Directory -Force -Path `
     (Join-Path $windowsRoot "bin"), `
@@ -27,8 +30,10 @@ New-Item -ItemType Directory -Force -Path `
     (Join-Path $windowsPublicRoot "bin"), `
     (Join-Path $windowsPublicRoot "config"), `
     (Join-Path $windowsPublicRoot "scripts"), `
+    (Join-Path $ubuntuRoot "bin"), `
     (Join-Path $ubuntuRoot "config"), `
     (Join-Path $ubuntuRoot "scripts"), `
+    (Join-Path $ubuntuPublicRoot "bin"), `
     (Join-Path $ubuntuPublicRoot "config"), `
     (Join-Path $ubuntuPublicRoot "scripts"), `
     (Join-Path $busyboxRoot "config"), `
@@ -47,15 +52,21 @@ Copy-Item ".\packaging\windows\install-service.ps1" (Join-Path $windowsPublicRoo
 Copy-Item ".\packaging\windows\uninstall-service.ps1" (Join-Path $windowsPublicRoot "scripts\uninstall-service.ps1") -Force
 Copy-Item ".\docs\production-pilot.md" (Join-Path $windowsPublicRoot "PRODUCTION-PILOT.md") -Force
 
+Copy-Item $linuxAgent (Join-Path $ubuntuRoot "bin\luminitor-agent") -Force
+Copy-Item $linuxPlugin (Join-Path $ubuntuRoot "bin\demo-plugin") -Force
 Copy-Item ".\examples\config\ubuntu.toml" (Join-Path $ubuntuRoot "config\luminitor.toml") -Force
-Copy-Item ".\scripts\deploy-ubuntu.ps1" (Join-Path $ubuntuRoot "scripts\deploy-ubuntu.ps1") -Force
+Copy-Item ".\packaging\linux\install.sh" (Join-Path $ubuntuRoot "scripts\install.sh") -Force
+Copy-Item ".\packaging\linux\rollback.sh" (Join-Path $ubuntuRoot "scripts\rollback.sh") -Force
+Copy-Item ".\packaging\linux\luminitor.service" (Join-Path $ubuntuRoot "scripts\luminitor.service") -Force
 Copy-Item ".\scripts\remote-health-check.ps1" (Join-Path $ubuntuRoot "scripts\remote-health-check.ps1") -Force
 
+Copy-Item $linuxAgent (Join-Path $ubuntuPublicRoot "bin\luminitor-agent") -Force
+Copy-Item $linuxPlugin (Join-Path $ubuntuPublicRoot "bin\demo-plugin") -Force
 Copy-Item ".\examples\config\ubuntu-x86-production-public.toml" (Join-Path $ubuntuPublicRoot "config\luminitor.toml") -Force
-Copy-Item ".\scripts\deploy-ubuntu.ps1" (Join-Path $ubuntuPublicRoot "scripts\deploy-ubuntu.ps1") -Force
-Copy-Item ".\scripts\remote-health-check.ps1" (Join-Path $ubuntuPublicRoot "scripts\remote-health-check.ps1") -Force
 Copy-Item ".\packaging\linux\install.sh" (Join-Path $ubuntuPublicRoot "scripts\install.sh") -Force
+Copy-Item ".\packaging\linux\rollback.sh" (Join-Path $ubuntuPublicRoot "scripts\rollback.sh") -Force
 Copy-Item ".\packaging\linux\luminitor.service" (Join-Path $ubuntuPublicRoot "scripts\luminitor.service") -Force
+Copy-Item ".\scripts\remote-health-check.ps1" (Join-Path $ubuntuPublicRoot "scripts\remote-health-check.ps1") -Force
 Copy-Item ".\docs\production-pilot.md" (Join-Path $ubuntuPublicRoot "PRODUCTION-PILOT.md") -Force
 
 Copy-Item ".\examples\config\busybox.toml" (Join-Path $busyboxRoot "config\luminitor.toml") -Force
@@ -86,18 +97,20 @@ mode=customer-pilot
 
 @"
 bundle=ubuntu-x86_64
-mode=remote-build
-source=luminitor-source.tar.gz
+mode=prebuilt
+agent=bin/luminitor-agent
+plugin=bin/demo-plugin
 config=config/luminitor.toml
-deploy=scripts/deploy-ubuntu.ps1
+install=scripts/install.sh
 "@ | Set-Content -Path (Join-Path $ubuntuRoot "manifest.txt") -NoNewline
 
 @"
 bundle=ubuntu-x86_64-production
-mode=remote-build
-source=luminitor-source.tar.gz
+mode=prebuilt
+agent=bin/luminitor-agent
+plugin=bin/demo-plugin
 config=config/luminitor.toml
-deploy=scripts/deploy-ubuntu.ps1
+install=scripts/install.sh
 "@ | Set-Content -Path (Join-Path $ubuntuPublicRoot "manifest.txt") -NoNewline
 
 @"

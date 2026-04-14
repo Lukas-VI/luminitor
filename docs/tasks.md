@@ -5,7 +5,7 @@
 ### P0. Repo-local build stability
 - [x] Keep cargo mirror project-scoped
 - [x] Add `rsproxy` helper scripts
-- [ ] Add a clean build path for dashboard and ARM diagnostics under dedicated target dirs
+- [x] Add a clean build path for dashboard and ARM diagnostics under dedicated target dirs
 - [x] Add one script that prints the currently active project mirror/toolchain state
 
 ### P1. H3 Ubuntu primary edge target
@@ -53,9 +53,10 @@
 
 ### P5. Packaging
 - [x] Windows local bundle
-- [x] Ubuntu x86_64 source/deploy bundle
+- [x] Ubuntu x86_64 prebuilt bundle
 - [x] Dist manifest with SHA256 for each artifact
 - [x] Customer-facing release bundle with minimal docs and example configs
+- [x] One-command customer handoff export
 - [ ] H3 Ubuntu armhf bundle
 
 ### P5.1 Production pilot
@@ -63,7 +64,7 @@
 - [x] Windows customer pilot guide
 - [x] Ubuntu x86 customer pilot guide
 - [x] Public broker / domain / TLS recommendations and validation checklist
-- [ ] One-command package export for customer handoff
+- [x] One-command package export for customer handoff
 
 ### P6. Documentation hygiene
 - [x] `plan.md`
@@ -78,3 +79,4 @@
 - T113 still segfaults even with minimal Rust probe
 - No H3 Ubuntu terminal/session attached yet
 - Hub beta still lacks auth, config push and upgrade workflow
+- Customer bundles still lack full TUI configurator

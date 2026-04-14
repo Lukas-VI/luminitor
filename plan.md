@@ -128,3 +128,16 @@
 - 引入快照/批次 schema 文档和 JSON 示例
 - 增加平台传感器与工业插件样例
 - 补充长期运行压测、句柄增长监控、断线恢复测试
+
+## 2026-04-14 产品化进展
+
+- 开发机已打通本机 `zig + cargo-zigbuild` 路线
+- Ubuntu x86_64 客户包已改为预编译交付，不再要求客户机配置 Rust 构建环境
+- Linux 安装脚本已支持版本目录与 `current` 链接
+- 已增加 Linux 基础回滚脚本 `scripts/rollback.sh`
+- Hub 已增加：
+  - 安装包下载路由 `/packages/<artifact>`
+  - 单设备接口 `/api/device?name=<device-name>`
+- 已增加 `scripts/export-customer-handoff.ps1`
+  - 输出 `dist/customer-handoff`
+  - 统一收口 packages / docs / configs / demo scripts
